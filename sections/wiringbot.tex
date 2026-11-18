@@ -1,0 +1,33 @@
+\section{Aufbau eines Testschranks für einen automatisierten Verdrahtungsroboter}
+
+\subsection{Aufgabenstellung und Zielsetzung}
+Im Rahmen einer internen Bachelorarbeit wurde ein Testschrank für einen Verdrahtungsroboter (\textit{WAGO Wiring Bot}) aufgebaut. Der Schrank dient dazu, die Einsatzmöglichkeiten des Systems bei der automatisierten Schaltschrankverdrahtung zu testen und Daten für eine Wirtschaftlichkeitsanalyse zu liefern.
+
+Als Basis diente ein vorhandenes Schulungsgestell. Um unterschiedliche Verdrahtungsszenarien realitätsnah abzubilden, wurde die Bestückung grundlegend überarbeitet. Unter anderem wurden mehrere Montageplatten zusammengefasst, die Steuerung getauscht und ein breites Spektrum an Betriebsmitteln integriert:
+\begin{itemize}
+    \item Reihenklemmen mit \textit{WAGO-Cage-Clamp}-Technologie
+    \item Geräte mit Schraubanschluss
+    \item Sehr kleine Reiheneinbaugeräte sowie großvolumige Leistungsschaltgeräte
+    \item Selbstkonstruierte Komponenten, deren 3D-Modelle und Anschlussmodelle nicht verfügbar sind
+\end{itemize}
+
+Da der benutzte Schaltschrank nach Abschluss des Versuches wieder in den ursprünglichen Zustand zurückgeführt werden muss, wurde das Konzept so ausgelegt, dass keine irreversiblen mechanischen Änderungen am Grundaufbau nötig waren.
+
+\subsection{Schaltungsentwurf und 3D-Aufbau mit EPLAN Pro Panel}
+Der Schaltplan wurde nach \textbf{DIN EN IEC 81346-2} strukturiert und die Betriebsmittel anhand der elektrischen Kenndaten ausgewählt. Im Anschluss erfolgte die mechanische Konstruktion der Montageplatte in \textit{EPLAN Pro Panel}:
+\begin{itemize}
+    \item \textbf{Roboteroptimierte Anordnung:} Die Komponenten wurden so platziert, dass Verdrahtungswege kurz bleiben und der Greifarm des Roboters freien Zugang zu allen Anschlussstellen hat.
+    \item \textbf{EMV-gerechter Aufbau:} Da ein Frequenzumrichter integriert wurde, wurden Leistungsteil und empfindliche Signalbereiche räumlich getrennt auf der Montageplatte angeordnet, um leitungsgebundene und gestrahlte Störungen zu minimieren.
+    \item \textbf{Potentialtrennung:} Die Klemmenleisten und Betriebsmittel für \SI{400}{\volt}~AC und \SI{24}{\volt}~DC wurden strikt separiert platziert. Das verhindert Fehler beim Anschluss und erleichtert die manuelle Fehlersuche im Testbetrieb.
+\end{itemize}
+
+Nach Abschluss der 3D-Konstruktion und Prüfung der Kollisionsfreiheit wurden die Fertigungsdaten über die internen Schnittstellen direkt an den Schaltschrankbau übergeben.
+
+\subsection{Angewandte Normen und Richtlinien}
+Bei der schaltungstechnischen und mechanischen Auslegung des Testschranks wurden folgende Normen berücksichtigt:
+\begin{itemize}
+    \item \textbf{DIN EN IEC 81346-2:} Strukturierung des Stromlaufplans und Referenzkennzeichnung der Betriebsmittel.
+    \item \textbf{DIN EN 60204-1:} Elektrische Ausrüstung von Maschinen (Schutzleiteranschluss, Farbkennzeichnung und Stromkreistrennung).
+    \item \textbf{DIN VDE 0298-4:} Dimensionierung der Leitungsquerschnitte nach Strombelastbarkeit unter Berücksichtigung von Verlegeart und Häufung im Kabelkanal.
+    \item \textbf{DIN EN 61800-3 \& DIN EN IEC 61000-6-2:} EMV-gerechte Anordnung und Schirmung im Schaltschrank zur Vermeidung von Störeinkopplungen durch den Frequenzumrichter.
+\end{itemize}
