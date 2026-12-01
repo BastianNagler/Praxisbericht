@@ -1,5 +1,8 @@
 \documentclass[10pt]{article}
 \usepackage{preamble}
+\usepackage{eurosym}
+\usepackage[T1]{fontenc}
+\usepackage[htt]{hyphenat}
 
 \date{\today}
 
@@ -22,14 +25,7 @@
 	\end{center}
 \end{titlepage}
 
-\clearpage
 
-\include{sections/verlauf}
-\include{sections/taetigkeiten}
-
-\tableofcontents
-
-\clearpage
 
 \pagestyle{fancy}
 \pagenumbering{arabic}
@@ -37,8 +33,14 @@
 \rhead{\includegraphics[width=0.1\textwidth]{./figures/FEE-Gruppe_Logo.png}}
 \cfoot{\vspace{-20pt}\thepage}
 
+\include{sections/verlauf}
+\include{sections/taetigkeiten}
+
+\tableofcontents
+
 \include{sections/gleichrichter}
 \include{sections/wiringbot}
+\include{sections/excel}
 
 
 

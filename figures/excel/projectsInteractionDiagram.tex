@@ -1,0 +1,67 @@
+
+\begin{tikzpicture}[
+    node distance=0.85cm and 0.6cm,
+    layer/.style={
+            rectangle,
+            draw=black!75,
+            rounded corners=3pt,
+            minimum width=13.0cm,
+            minimum height=1.4cm,
+            inner xsep=10pt,
+            inner ysep=7pt,
+            align=center,
+            font=\small,
+            thick
+        },
+    ext/.style={
+            rectangle,
+            draw=black!75,
+            dashed,
+            rounded corners=3pt,
+            minimum width=6.2cm,
+            minimum height=1.3cm,
+            inner xsep=8pt,
+            inner ysep=6pt,
+            align=center,
+            font=\small,
+            fill=black!5
+        },
+    arrow/.style={-{Stealth[length=2.5mm]}, thick, draw=black!80}
+    ]
+    % Die 3 Schichten mit identischer Gesamtbreite (13.0cm)
+    \node[layer, fill=blue!8] (host) {
+        \textbf{1. Host- \& Einstiegsschicht (\texttt{AddInTB1})}\\[2pt]
+        \footnotesize VSTO-Add-In Lifecycle, Menüband (Ribbon), Asynchrones Pre-JIT-Warmup
+    };
+
+    \node[layer, fill=green!8, below=of host] (ui) {
+        \textbf{2. Präsentationsschicht (\texttt{TB1Dialogs})}\\[2pt]
+        \footnotesize WPF-Konfigurationsdialoge, Modulare \texttt{UserControls} (\texttt{RangePicker}, \texttt{HeaderPicker}), MVVM
+    };
+
+    \node[layer, fill=orange!10, below=of ui] (core) {
+        \textbf{3. Domänen- \& Geschäftslogikschicht (\texttt{Macros})}\\[2pt]
+        \footnotesize \texttt{MacroPipeline}, \texttt{IMacro<T>}, \texttt{MacroUndoManager}, Tools, Services
+    };
+
+    % Externe Systeme: 6.2cm + 0.6cm Abstand + 6.2cm = exakt 13.0cm Gesamtbreite
+    \node[ext, below=1.0cm of core.south west, anchor=north west] (excel) {
+        \textbf{Microsoft Excel}\\[2pt]
+        \footnotesize COM-Interop (STA), 2D-Arrays (\texttt{Value2})
+    };
+    \node[ext, right=0.6cm of excel] (fw) {
+        \textbf{FactWork ERP}\\[2pt]
+        \footnotesize COM-Schnittstelle \& Poet-OQL-Datenbank
+    };
+
+    % Direkte Pfeile zwischen den Schichten
+    \draw[arrow] (host) -- node[right, font=\footnotesize] {öffnet Dialoge} (ui);
+    \draw[arrow] (ui) -- node[right, font=\footnotesize] {übergibt Options-POCOs} (core);
+
+    % Linker Pfeil sauber außerhalb der Boxen herumgeführt
+    \draw[arrow] (host.west) -- ++(-1.1cm, 0) |- node[pos=0.25, left, align=right, font=\footnotesize] {startet\\Pipeline} (core.west);
+
+    % Bidirektionale Pfeile zu den externen Systemen
+    \draw[<->, >=Stealth, thick, draw=black!80] (core.south -| excel.north) -- node[left, font=\footnotesize] {RCW / Bulk-I/O} (excel.north);
+    \draw[<->, >=Stealth, thick, draw=black!80] (core.south -| fw.north) -- node[right, font=\footnotesize] {Stammdaten / Links} (fw.north);
+\end{tikzpicture}%

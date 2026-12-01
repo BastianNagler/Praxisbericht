@@ -36,7 +36,9 @@
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta}
 \usetikzlibrary{shapes.misc}
+\usetikzlibrary{shapes.geometric}
 \usetikzlibrary{decorations.pathreplacing,calligraphy}
+\usetikzlibrary{positioning}
 \usepackage{tikz-3dplot}
 \usepackage[europeanresistors,americaninductors]{circuitikz}
 \usepackage{circuitikz}
@@ -47,6 +49,8 @@
 \usepackage{authoraftertitle}
 \usepackage[hidelinks]{hyperref}
 \usepackage{makecell}
+\usepackage{listings}
+\usepackage{microtype}
 \usepackage{pdflscape}
 \hypersetup{
 	pdftitle=Praxisbericht Bastian Nagler,
@@ -74,3 +78,33 @@
 
 \setlength{\arraycolsep}{1.0pt}
 \def\arraystretch{2}
+
+\definecolor{vsBlue}{RGB}{0, 0, 255}          % Schlüsselwörter (public, interface, string, in)
+\definecolor{vsTeal}{RGB}{43, 145, 175}       % Typen / Klassen / Interfaces (IMacro, MacroResult)
+\definecolor{vsGreen}{RGB}{0, 128, 0}         % Kommentare
+\definecolor{vsString}{RGB}{163, 21, 21}      % Strings
+\definecolor{vsBg}{RGB}{248, 249, 250}        % Dezenter hellgrauer Hintergrund
+\definecolor{vsFrame}{RGB}{210, 215, 220}     % Dezenter Rahmen
+
+\lstdefinestyle{VisualStudioCSharp}{
+language=[Sharp]C,
+backgroundcolor=\color{vsBg},
+basicstyle=\ttfamily\footnotesize,
+keywordstyle=\color{vsBlue},
+commentstyle=\color{vsGreen}\itshape,
+stringstyle=\color{vsString},
+rulecolor=\color{vsFrame},
+frame=single,
+breaklines=true,
+showstringspaces=false,
+tabsize=4,
+% Fehlende C#-Schlüsselwörter ergänzen (wie 'in' bei Generics)
+morekeywords={in, out, var, async, await, dynamic, nameof, get, set, init, record},
+% Typen und Interfaces wie in Visual Studio türkis einfärben
+emph={IMacro, MacroResult, MacroExecutionContext, FactworkArticleService, MacroPipeline},
+emphstyle=\color{vsTeal},
+literate={ä}{{\``a}}1 {ö}{{\''o}}1 {ü}{{\``u}}1 {Ä}{{\''A}}1 {Ö}{{\``O}}1 {Ü}{{\''U}}1 {ß}{{\ss}}1
+}
+
+% Stil global für alle folgenden lstlisting-Blöcke aktivieren
+\lstset{style=VisualStudioCSharp}

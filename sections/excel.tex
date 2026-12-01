@@ -1,0 +1,334 @@
+% chktex-file 26
+
+\section{Konzeption und Implementierung des VSTO Excel-Add-Ins (TB1)}\label{sec:tb1_excel_addin}
+
+In der industriellen Elektrokonstruktion entsteht an der Schnittstelle zwischen der Schaltplanprojektierung in CAE-Systemen wie EPLAN Electric P8 und der kaufmännischen sowie fertigungstechnischen Abwicklung im Enterprise-Resource-Planning-System (ERP) ein erheblicher Datenverarbeitungsaufwand. Stücklisten, Betriebsmittelkennzeichnungen (BMK), Kabellisten und Bestellübersichten werden regelmäßig als tabellarische Berichte nach Microsoft Excel exportiert, um dort für die Materialwirtschaft, die Fertigungsvorbereitung oder die Kundenfreigabe aufbereitet zu werden.
+
+Eine historische Lösung dazu bestand in einem Excel-Add-In, welches die Aufbereitung der Daten erheblich beschleunigt. Da dieses allerdings auf VBA-Makros (Visual Basic for Applications) basiert, weißt dieses erhebliche Schwachstellen bei der Weiterentwicklung auf. VBA-Makros verfügen über keine Typsicherheit zur Kompilierzeit, bieten keine saubere Trennung zwischen Benutzeroberfläche und Geschäftslogik, sind kaum automatisiert testbar und führen bei großen Datenmengen sowie bei der Anbindung externer COM-Schnittstellen regelmäßig zu Performance-Engpässen und instabilen Anwendungszuständen.
+
+Außerdem ist VBA wenig verbreitet, wodurch sich die Suche nach einem geeigneten Entwickler schwierig gestaltete.
+
+Um diese Einschränkungen zu überwinden, wurde das Excel-Add-In \textbf{TB1} auf Basis von \textbf{Visual Studio Tools for Office (VSTO)} und dem .NET Framework in C\# vollständig neu konzipiert. Ziel der Entwicklung war die Schaffung einer hochperformanten, strikt modularisierten und leicht wartbaren Softwarearchitektur, die wiederkehrende Datenoperationen in der Elektrokonstruktion automatisiert und eine direkte Echtzeit-Anbindung an das unternehmensweit eingesetzte ERP-System \textbf{FactWork} herstellt.
+
+\subsection{Softwaretechnische Grundlagen und Architekturprinzipien}\label{subsec:grundprinzipien}
+
+Die Architektur des Add-Ins baut auf vier zentralen Säulen der modernen Softwareentwicklung auf: eine strikte Objektorientierung nach den SOLID-Prinzipien, das Entwurfsmuster Model-View-ViewModel (MVVM) für die grafische Benutzeroberfläche, eine kapselnde Schnittstellenschicht für das ERP-System FactWork sowie eine ressourcenschonende Steuerung der Excel-COM-Interop-Schicht.
+
+\subsubsection{Objektorientierte Programmierung (OOP) und SOLID-Prinzipien}
+Anstelle prozeduraler Skriptabläufe ist das gesamte Add-In nach den Grundsätzen der objektorientierten Programmierung aufgebaut. Jede fachliche Funktion wird als eigenständige Klasse modelliert, die über klar definierte Schnittstellen mit der Ausführungsumgebung kommuniziert. Dabei wurden insbesondere drei Prinzipien konsequent umgesetzt:
+
+\begin{itemize}
+    \item \textbf{Single Responsibility Principle (SRP):} Jede Klasse im System besitzt genau eine klar abgegrenzte Verantwortlichkeit. Während eine Werkzeugklasse (z.\,B. \texttt{FactworkDataImportTool}) ausschließlich den fachlichen Ablauf des Datenimports koordiniert, ist der \texttt{FactworkArticleService} allein für die Kommunikation mit dem ERP-System zuständig. Das Auslesen der Auswahl in Excel übernimmt der \texttt{SelectionHelper}, die Manipulation von Kopfzeilen der \texttt{HeaderHelper} und die Ermöglichung der Undo-Funktion der \texttt{MacroUndoManager}.
+    \item \textbf{Open-Closed Principle (OCP):} Das System ist offen für Erweiterungen, aber geschlossen gegenüber Änderungen am Kernsystem. Durch die Einführung des generischen Interfaces \texttt{IMacro<in TOptions>} und der zentralen Ausführungs-Engine \texttt{MacroPipeline} können beliebige neue Werkzeuge zum Add-In hinzugefügt werden, ohne dass der bestehende Pipeline-Code für Fehlerbehandlung, Arbeitsmappen-Klonen oder Fensterfokus-Management angepasst werden muss.
+    \item \textbf{Separation of Concerns (SoC) durch Drei-Schichten-Aufteilung:} Auf Projektmappen-Ebene (Visual Studio Solution) ist der Quellcode physisch in drei getrennte Assemblies unterteilt:
+          \begin{enumerate}
+              \item \texttt{AddInTB1}: Der VSTO-Einstiegspunkt. Dieses Projekt verwaltet den Lebenszyklus des Add-Ins innerhalb des Excel-Prozesses, stellt das Menüband (Ribbon) bereit und koordiniert den asynchronen Start-Warmup.
+              \item \texttt{TB1Dialogs}: Die Präsentationsschicht auf Basis der Windows Presentation Foundation (WPF). Sie enthält sämtliche Konfigurationsdialoge, wiederverwendbare Benutzersteuerelemente (\texttt{UserControls}) und die zugehörige Darstellungslogik.
+              \item \texttt{Macros}: Die vollständig UI-freie Domänen- und Geschäftslogikschicht. Sie beinhaltet die Ausführungspipeline, alle Berechnungswerkzeuge, die Optionsmodelle sowie die ERP-Services.
+          \end{enumerate}
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \input{figures/excel/projectsInteractionDiagram}
+    \caption{Dreischichtige Komponentenarchitektur des TB1 Excel-Add-Ins.}\label{fig:architektur_schichten}
+\end{figure}
+
+\subsubsection{Oberflächenarchitektur nach dem MVVM-Prinzip und WPF-UserControls}
+Für die Parametrierung der einzelnen Werkzeuge wurden anstelle klassischer Windows-Forms-Dialoge moderne WPF-Fenster implementiert. Die Gestaltung folgt dem Entwurfsmuster \textbf{Model-View-ViewModel (MVVM)} in Kombination mit einer komponentenbasierten Entwicklung über eigene \texttt{UserControls}:
+
+\begin{itemize}
+    \item \textbf{View (XAML):} Definiert rein deklarativ das visuelle Layout der Dialoge und Steuerelemente.
+    \item \textbf{Model / Options (POCOs):} Die im Projekt \texttt{Macros.Models.Options} definierten Optionsklassen (wie \texttt{FactworkDataImportOptions} oder \texttt{SxWReferenceOptions}) fungieren als schlanke, zustandshaltende Datentransferobjekte (Plain Old CLR Objects). Sie sind frei von UI-Abhängigkeiten und werden nach Start der Ausführung direkt an die ausführende Klasse übergeben.
+    \item \textbf{Wiederverwendbare Steuerungskomponenten mit Dependency Properties:} Da fast alle Werkzeuge ähnliche Grundparameter benötigen --- etwa die Auswahl des Datenbereichs, das Einfügen einer Kopfzeile oder die Wahl des Ausgabeziels (aktuelles Blatt, neues Blatt, neue Arbeitsmappe) ---, wurden diese als gekapselte WPF-\texttt{UserControls} realisiert (u.\,a. \texttt{HeaderPicker}, \texttt{RangePicker}, \texttt{OutputTargetPicker}).
+\end{itemize}
+
+Diese \texttt{UserControls} stellen ihre Konfigurationswerte über registrierte \texttt{DependencyProperty}-Felder bereit, die standardmäßig im Zwei-Wege-Bindungsmodus (\texttt{BindsTwoWayByDefault}) arbeiten. Über interne \texttt{PropertyChangedCallback}-Methoden wird bereits auf Steuerungsebene sichergestellt, dass ungültige Zustandskombinationen ausgeschlossen sind. Deaktiviert der Anwender beispielsweise im \texttt{HeaderPicker} die Hauptoption \texttt{AddHeader} (\glqq Kopfzeile in Zeile 1 einfügen\grqq{}), setzt der zugehörige Callback die untergeordnete Eigenschaft \texttt{HeaderNewLine} (\glqq Neue Zeile für Kopfzeile einfügen\grqq{}) deterministisch auf \texttt{false} zurück und sperrt die entsprechende CheckBox über ein direktes Element-Binding im XAML\@.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\textwidth]{figures/excel/FactworkDataImportExecuteWindow.png}
+    \caption{Aufbau eines WPF-Konfigurationsdialogs unter Verwendung modularer \texttt{UserControls}.}\label{fig:wpf_dialog_controls}
+\end{figure}
+
+\subsubsection{ERP-Integration und die FactWork-Datenbankstruktur}
+Das ERP-System \textbf{FactWork} verwaltet im Unternehmen sämtliche Artikelstammdaten, Lieferantenbeziehungen, Lagerbestände, Einkaufs- und Verkaufspreise sowie technische Zusatzattribute für die EPLAN-Projektierung. Technisch basiert die Datenhaltung von FactWork auf einer objektorientierten \textbf{Poet-Datenbank} (FastObjects), auf die externe Anwendungen über die COM-Bibliotheken \texttt{Factwork\_VB} und \texttt{FwInterop} zugreifen können.
+
+Die besondere Herausforderung bei der Anbindung von FactWork besteht darin, dass die Informationen eines Artikels nicht in einer flachen relationalen Tabelle vorliegen, sondern über vier unterschiedliche Subsysteme im Objektgraphen verteilt sind:
+\begin{enumerate}
+    \item \textbf{Artikel-Stammobjekt (\texttt{genericArticle}):} Enthält Primärattribute wie die deutsche Bezeichnung, die Herstellernummer, die Verpackungseinheit sowie das Unterobjekt \texttt{VK\_Preise} und das Fremdsprachen-Set \texttt{Sprachen}.
+    \item \textbf{Lieferanten-Set (\texttt{Lieferanten}):} Eine \(1:n\)-Relation zu den hinterlegten Lieferanten, über deren erstes Element Bestellnummern, Lieferantennamen, Einkaufspreise (\texttt{EK\_Preise}), Preisdaten und Rabattgruppen (\texttt{pRabattGruppe}) aufgelöst werden.
+    \item \textbf{Poet-Eigenschaftssystem (\texttt{Factwork\_VB\_DataExchange}):} Spezifische Engineering-Parameter aus der EPLAN-Artikelverwaltung --- wie \glqq Teileart [P8]\grqq{}, \glqq Verlustleistung\grqq{} oder \glqq UL-Zertifikat: USA\grqq{} --- sind als dynamische Poet-Properties am Artikelobjekt abgelegt.
+    \item \textbf{Objektorientierte Abfragesprache (OQL):} Historische Bewegungsdaten wie die Einkaufsmengen des Vorjahres (\texttt{UmsaetzeLetztesJahr}) oder des laufenden Jahres (\texttt{UmsaetzeAktuellesJahr}) sowie die Rückwärtssuche einer Artikel-ID anhand einer Herstellernummer erfordern direkte OQL-Abfragen (\texttt{select * from PtEKInfoExtent\ldots} bzw. \texttt{PtArtikelExtent}) über das Datenbank-Objekt.
+\end{enumerate}
+
+\subsubsection{Spezifika und Restriktionen der Excel-COM-Interop-Schnittstelle}
+Da Microsoft Excel als native Win32/C++-Anwendung ausgeführt wird und das VSTO-Add-In in der verwalteten .NET Common Language Runtime (CLR) läuft, findet jede Kommunikation zwischen C\# und Excel über sogenannte \textbf{Runtime Callable Wrapper (RCW)} statt. Für einen stabilen und schnellen Betrieb müssen dabei vier technische Rahmenbedingungen strikt eingehalten werden:
+
+\begin{itemize}
+    \item \textbf{Single-Threaded Apartment (STA):} Das Objektmodell von Excel ist nicht threadsicher und läuft ausschließlich in einem primären STA-Thread. Sämtliche Zugriffe auf Arbeitsmappen, Zellen oder Fenster müssen zwingend auf diesem Hauptthread erfolgen, während rechenintensive Vorarbeiten oder das Vorladen von Assemblies in Hintergrund-Tasks ausgelagert werden können.
+    \item \textbf{Deterministische COM-Speicherbereinigung:} Während der .NET Garbage Collector verwalteten Speicher automatisch freigibt, hält jeder RCW im Hintergrund einen Referenzzähler auf das echte COM-Objekt in Excel. Werden implizit erzeugte Zwischenobjekte – wie sie etwa beim verketteten Aufruf \texttt{ws.Range[ws.Cells[1, 1], ws.Cells[10, 1]]} für die beiden \texttt{Cells}-Aufrufe entstehen – nicht explizit über \texttt{Marshal.ReleaseComObject} abgebaut, verbleiben verwaiste Referenzen im Speicher. Dies verhindert unter anderem, dass sich der Prozess \texttt{EXCEL.EXE} nach dem Schließen des Fensters im Windows Task-Manager beendet.
+    \item \textbf{Hohe IPC-/Marshalling-Latenz bei Einzelzellzugriffen:} Jeder einzelne Lese- oder Schreibzugriff über die COM-Grenze kostet durch das Typ-Marshalling und die Sicherheitsprüfungen von Excel mehrere Mikro- bis Millisekunden. Werden bei einer Stückliste mit \(1.000\) Zeilen und \(10\) Spalten alle \(10.000\) Zellen einzeln in einer Schleife beschrieben, summiert sich allein der Kommunikations-Overhead auf mehrere Sekunden. Das Add-In nutzt daher durchgängig \textbf{zweidimensionale Objekt-Arrays (\texttt{object[,]})} in Verbindung mit der unformatierten Eigenschaft \texttt{Range.Value2}, um ganze Spaltenblöcke in einem einzigen COM-Aufruf zu übertragen.
+    \item \textbf{Single Document Interface (SDI) und Fensterfokus:} Seit Office 2013 verwendet Excel das SDI-Fenstermodell, bei dem jede geöffnete Arbeitsmappe ein eigenes Top-Level-Fenster mit eigenem Menüband (Ribbon) besitzt. Wird aus einem modalen WPF-Dialog heraus eine neue Arbeitsmappe erzeugt, verliert Excel beim Schließen des WPF-Fensters häufig den Win32-Tastatur- und Mauseingabefokus für das neue Ribbon. Das Add-In löst dieses Problem in der zentralen Pipeline durch eine gezielte Fensteraktivierung über die Win32-API (\texttt{SetForegroundWindow}).
+\end{itemize}
+
+% ----------------------------------------------------------------------------
+\subsection{Zentrale Ausführungsarchitektur (\texttt{Macros.Core})}\label{subsec:core_architektur}
+
+Das Herzstück des Add-Ins befindet sich im Namensraum \texttt{Macros.Core}. Anstatt in jedem Werkzeug wiederkehrenden Code für das Einfrieren der Bildschirmaktualisierung, das Anlegen von Ziel-Arbeitsblättern, die Ausnahmebehandlung oder die Rückgängig-Funktion zu duplizieren, wurden diese Querschnittsaufgaben in einer zentralen Ausführungs-Infrastruktur zusammengefasst.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/excel/architecture_clean.pdf}
+    \caption{Gesamt-Klassendiagramm der Domänenschicht \texttt{Macros} inklusive Assoziations- und Vererbungspfeilen.}\label{fig:uml_gesamt}
+\end{figure}
+
+\subsubsection{Einheitliche Werkzeugschnittstelle (\texttt{IMacro} und \texttt{IMacro<in TOptions>})}
+Alle Werkzeuge des Add-Ins implementieren die Schnittstelle \texttt{IMacro} bzw.\ deren generische Erweiterung \texttt{IMacro<in TOptions>}:
+
+\begin{lstlisting}[caption={Generisches Interface für parametrisierbare Werkzeuge.}, label={lst:imacro}]
+public interface IMacro
+{
+    string Id { get; }
+    string Name { get; }
+    string Description { get; }
+    MacroResult Execute(MacroExecutionContext context);
+}
+
+public interface IMacro<in TOptions> : IMacro
+{
+    MacroResult Execute(MacroExecutionContext context, TOptions options);
+}
+\end{lstlisting}
+
+Durch den Kontravarianz-Modifikator \texttt{in TOptions} und die einheitliche Signatur ist sichergestellt, dass jedes Tool Metadaten für die Oberfläche bereitstellt, einen standardisierten \texttt{MacroExecutionContext} entgegennimmt und ein strukturiertes Ergebnisobjekt vom Typ \texttt{MacroResult} (bestehend aus Erfolgsstatus, Fehlermeldung und einer Liste gesammelter Laufzeitwarnungen) zurückliefert.
+
+\subsubsection{Die zentrale Ausführungspipeline (\texttt{MacroPipeline})}
+Jeder Werkzeugaufruf wird über die statische Methode \texttt{MacroPipeline.Run(\ldots)} geleitet. Diese implementiert das \textbf{Template-Method-Pattern} unter Verwendung von C\#-Delegates (\texttt{Action<MacroExecutionContext>}) und gliedert jede Ausführung in fünf streng kontrollierte Phasen:
+
+% ############################
+% ############################
+% TODO: ab hier weiter korrigieren
+% ############################
+% ############################
+
+\begin{enumerate}
+    \item \textbf{Vorbedingungen und Blattschutz-Prüfung:} Vor dem Start wird geprüft, ob eine gültige Excel-Instanz und ein aktives Arbeitsblatt vorliegen. Dann wird die Eingabe über das Ziel verarbeitet. Soll die Operation direkt auf dem aktuellen Blatt \allowbreak (\texttt{ExecutionDestination.CurrentSheet}) ausgeführt werden, prüft die Pipeline vorab die Eigenschaft \texttt{ProtectContents}. Ist das Blatt geschützt, wird die Ausführung sofort mit einer klaren Benutzermeldung abgebrochen, bevor ein Laufzeitfehler mitten in der Datenverarbeitung auftritt.
+    \item \textbf{Zustandssicherung über den \texttt{ExcelStateGuard}:} Eine eingebettete, \texttt{IDisposable} implementierende Wächterklasse (\texttt{ExcelStateGuard}) liest den aktuellen Zustand von \texttt{ScreenUpdating}, \texttt{DisplayAlerts} und \texttt{EnableEvents} aus und schaltet alle drei Eigenschaften für die Dauer des Durchlaufs auf \texttt{false}. Dadurch zeichnet Excel Zwischenschritte nicht auf dem Bildschirm neu und feuert keine internen Worksheet-Change-Events. Im \texttt{Dispose()}-Block (innerhalb eines \texttt{using}-Statements) werden die ursprünglichen Einstellungen selbst im Falle einer unbehandelten Ausnahme garantiert wiederhergestellt.
+    \item \textbf{Zielvorbereitung (\texttt{SetupDestination}) und Undo-Snapshot:} Abhängig vom gewählten Zielmodus (\texttt{ExecutionDestination}) bereitet die Pipeline das Ziel-Arbeitsblatt vor:
+          \begin{itemize}
+              \item Bei \texttt{CurrentSheet} wird über den \texttt{MacroUndoManager} automatisch eine versteckte Backup-Kopie des Originalblatts angelegt, sodass der Anwender die Änderungen jederzeit rückgängig machen kann.
+              \item Bei \texttt{NewSheet} wird eine exakte 1:1-Kopie des Quellblatts innerhalb derselben Arbeitsmappe erzeugt, inklusive aller Spaltenbreiten, Hintergrundfarben und aktiven AutoFilter.
+              \item Bei \texttt{NewWorkbook} wird eine neue Arbeitsmappe (bzw. die Unternehmensvorlage \texttt{\#019}) geöffnet und das Quellblatt dorthin geklont. Dadurch lassen sich selbst schreibgeschützte Quellblätter problemlos auswerten und in eine neue Mappe überführen.
+          \end{itemize}
+    \item \textbf{Ausführung der Werkzeug-Logik:} Die eigentliche Fachlogik des jeweiligen Tools wird über das übergebene Delegate mit dem vorbereiteten \texttt{MacroExecutionContext} aufgerufen. Nicht-kritische Einzelprobleme (wie eine nicht gefundene Artikelnummer in Zeile 42) brechen den Gesamtlauf nicht ab, sondern werden über \texttt{ctx.AddWarning(...)} im Kontext gesammelt.
+    \item \textbf{SDI-Fensteraktivierung (\texttt{ActivateTargetWindow}):} Nach Abschluss der Berechnung aktiviert die Pipeline das Zielfenster und setzt den Fokus über die Win32-Funktion \texttt{SetForegroundWindow} zurück auf das Excel-Hauptfenster, sodass das Menüband ohne zusätzlichen Mausklick sofort wieder bedienbar ist.
+\end{enumerate}
+
+\begin{figure}[htbp]
+    \centering
+    \fbox{\parbox[c][5.5cm][c]{0.92\textwidth}{\centering
+            \textbf{[BILD-PLATZHALTER 4: Sequenzdiagramm / Call-Graph der \texttt{MacroPipeline}]}\\
+            \vspace{0.2cm}
+            \small\textit{Hier den Doxygen Call-Graph von \texttt{MacroPipeline.Run} oder ein Sequenzdiagramm einfügen:}\\
+            \footnotesize Darstellung des Ablaufs von \texttt{ExcelStateGuard.Capture} \(\rightarrow\) \texttt{SetupDestination} \(\rightarrow\) \texttt{MacroUndoManager.CreateSnapshot} \(\rightarrow\) Tool-Delegate \(\rightarrow\) \texttt{ActivateTargetWindow}.
+        }}
+    \caption{Ablaufsteuerung und Aufrufgraph innerhalb der zentralen \texttt{MacroPipeline}.}
+    \label{fig:pipeline_ablauf}
+\end{figure}
+
+\subsubsection{Transaktionssicherheit durch den \texttt{MacroUndoManager}}
+Eine bekannte Einschränkung von Excel besteht darin, dass sämtliche über die COM-Interop-Schnittstelle ausgeführten Schreiboperationen den internen Undo-Stack (\texttt{Strg + Z}) von Excel unwiderruflich leeren. Um dem Konstrukteur dennoch eine verlässliche Rückgängig-Funktion zu bieten, verwaltet der \texttt{MacroUndoManager} vor jeder destruktiven Änderung auf dem aktuellen Arbeitsblatt einen vollständigen Snapshot. Dabei wird das Ausgangsblatt vor Beginn der Operation geklont und im Zustand \texttt{xlSheetVeryHidden} unsichtbar in der Arbeitsmappe geparkt. Bei Bedarf kann der ursprüngliche Zustand verlustfrei wiederhergestellt werden, während veraltete Backups beim nächsten Durchlauf automatisch über \texttt{ClearPreviousBackup} bereinigt werden.
+
+% ----------------------------------------------------------------------------
+\subsection{Hochperformante FactWork-Integration (\texttt{FactworkArticleService})}
+\label{subsec:factwork_service}
+
+Der Abruf von ERP-Stammdaten für große EPLAN-Stücklisten stellt die höchste Leistungsanforderung an das Add-In. In einer unoptimierten Implementierung, die für jede Zeile der Excel-Tabelle alle Parameter einzeln über COM und OQL-Abfragen aus FactWork liest, summieren sich bei einer Stückliste mit \(200\) Positionen über \(3.000\) Out-of-Process-COM-Aufrufe, was zu Laufzeiten von mehreren Minuten führt.
+
+Um die Verarbeitungszeit auf wenige Sekunden zu reduzieren, wurde der \texttt{FactworkArticleService} als zustandsbehafteter, \texttt{IDisposable} implementierender Dienst mit einer **zweistufigen In-Memory-Caching-Architektur** und striktem **Lazy Loading** entworfen.
+
+\subsubsection{Zweistufige Caching-Strategie und Negativ-Caching}
+In realen Elektrostücklisten treten viele Standardbauteile (Reihenklemmen, Aderendhülsen, Kabelverschraubungen, Leitungsschutzschalter) mehrfach in unterschiedlichen Einbauorten oder mit verschiedenen Mengen auf. Der Service nutzt dies durch zwei getrennte Hash-Tabellen (\texttt{Dictionary}) mit Case-Insensitive-Vergleich (\texttt{StringComparer.OrdinalIgnoreCase}) aus:
+
+\begin{enumerate}
+    \item \textbf{Stufe 1 – Artikel-ID-Auflösungscache (\texttt{\_articleIdCache}):} Arbeitet der Anwender in seiner Liste mit Lieferanten-Bestellnummern oder Herstellernummern statt mit internen FactWork-Artikelnummern, muss zunächst die interne \texttt{ArtikelID} ermittelt werden. Dazu prüft der Service zuerst \texttt{GetArtikelAusBestellNummer} und führt bei Misserfolg eine OQL-Abfrage auf \texttt{PtArtikelExtent} durch. Das Ergebnis wird in \texttt{\_articleIdCache} gespeichert. Entscheidend ist hierbei das \textbf{Negativ-Caching}: Wird eine ungültige Nummer oder ein Freitext (z.\,B. \glqq Reserve\grqq{}) nicht in FactWork gefunden, speichert der Cache für diesen Schlüssel einen Leerstring (\texttt{string.Empty}). Tritt derselbe ungültige Eintrag in der Stückliste 50 weitere Male auf, wird er sofort in \(\mathcal{O}(1)\) übersprungen, ohne 50 erneute SQL/OQL-Abfragen an die Datenbank zu senden.
+    \item \textbf{Stufe 2 – Stammdatencache (\texttt{\_articleDataCache}) mit dynamischer Mengenmultiplikation:} Die aus FactWork gelesenen Artikelattribute werden unter dem zusammengesetzten Schlüssel \texttt{``\{ArticleID\}|\{Language\}''} gecacht. Dabei speichert der Cache für mengenabhängige Felder (\texttt{SalesPriceTimesQty} und \texttt{PurchasePriceTimesQty}) lediglich den normierten Einzelpreis als \texttt{double}. Kommt derselbe Artikel in einer späteren Zeile mit einer anderen Stückzahl (\texttt{amount}) erneut vor, erfolgt überhaupt kein COM-Zugriff mehr: Die Methode \texttt{BuildResultsForAmount} liest das Stammdaten-Dictionary in Mikrosekunden aus dem Arbeitsspeicher und multipliziert den gecachten Einzelpreis direkt in C\# mit der neuen Zeilenmenge.
+\end{enumerate}
+
+\begin{figure}[htbp]
+    \centering
+    \fbox{\parbox[c][6.0cm][c]{0.92\textwidth}{\centering
+            \textbf{[BILD-PLATZHALTER 5: Zweistufige Caching-Pipeline des \texttt{FactworkArticleService}]}\\
+            \vspace{0.2cm}
+            \small\textit{Hier das Ablaufdiagramm von \texttt{TryGetArticleValues} einfügen:}\\
+            \footnotesize Stufe 1: \texttt{ResolveArticleId} (\texttt{\_articleIdCache} \(\rightarrow\) COM \(\rightarrow\) OQL) \(\rightarrow\) Stufe 2: \texttt{GetOrLoadArticleData} (\texttt{\_articleDataCache} \(\rightarrow\) \texttt{FetchArticleDataFromCom} mit Lazy Supplier) \(\rightarrow\) Stufe 3: \texttt{BuildResultsForAmount} (Einzelpreis \(\times\) Menge im RAM).
+        }}
+    \caption{Mehrstufiger Datenfluss und Caching-Mechanismus im \texttt{FactworkArticleService}.}
+    \label{fig:factwork_caching_flow}
+\end{figure}
+
+\subsubsection{Bedarfsgerechtes Nachladen (Lazy Loading) über Funktions-Delegates}
+Selbst beim erstmaligen Laden eines Artikels aus FactWork (\texttt{FetchArticleDataFromCom}) vermeidet der Service jeden unnötigen COM-Aufruf. Die vom Benutzer im Dialog angeforderten Parameter werden als \texttt{HashSet<string>} übergeben, was Existenzprüfungen (\texttt{paramSet.Contains(...)}) in konstanter Zeit \(\mathcal{O}(1)\) ermöglicht:
+
+\begin{itemize}
+    \item \textbf{Fremdsprachen-Set (\texttt{Sprachen}):} Das Durchlaufen der Übersetzungsobjekte (\texttt{TryLoadTranslatedDescriptions}) wird nur angestoßen, wenn tatsächlich eine Bezeichnungsspalte angefordert wurde \textit{und} die Zielsprache von Deutsch abweicht.
+    \item \textbf{Gebündelte Jahresumsatz-Abfrage:} Werden sowohl die Einkaufsmenge des Vorjahres als auch die des aktuellen Jahres angefordert, führt \texttt{QueryAnnualQuantities} nur eine einzige OQL-Abfrage auf \texttt{PtEKInfoExtent} aus und summiert beide Felder im selben Schleifendurchlauf.
+    \item \textbf{Lazy Loading des Lieferanten-Objekts:} Da das Auflösen des Sets \texttt{Lieferanten} über COM teuer ist, wird es in \texttt{FetchArticleDataFromCom} in ein \texttt{Func<dynamic>}-Delegate gekapselt:
+\end{itemize}
+
+\begin{lstlisting}[language={[Sharp]C}, basicstyle=\ttfamily\footnotesize, frame=single, breaklines=true, caption={Bedarfsgerechtes Laden des Lieferanten-COM-Objekts und sichere Freigabe.}, label={lst:lazysupplier}]
+dynamic article = null;
+dynamic supplier = null;
+bool supplierLoaded = false;
+
+Func<dynamic> getSupplier = () =>
+{
+    if (!supplierLoaded)
+    {
+        supplier = GetFirstSupplier(article);
+        supplierLoaded = true;
+    }
+    return supplier;
+};
+
+try
+{
+    article = _fwArticle.GetGenericArtikel(articleId);
+    if (article == null) return null;
+
+    var data = new Dictionary<string, object>();
+    LoadDescriptionsIfNeeded(article, language, paramSet, data);
+    LoadAnnualQuantitiesIfNeeded(articleId, article, paramSet, data);
+
+    foreach (string param in paramSet)
+    {
+        if (!data.ContainsKey(param))
+            data[param] = ExtractParameterValue(param, articleId, article, getSupplier);
+    }
+    return data;
+}
+finally
+{
+    ReleaseCom(supplier);
+    ReleaseCom(article);
+}
+\end{lstlisting}
+
+Fragt der Anwender lediglich Artikelstammdaten wie die Bezeichnung oder den Lagerbestand ab, wird \texttt{getSupplier()} nie aufgerufen. Fragt er hingegen mehrere Lieferantenfelder (z.\,B. Bestellnummer, Einkaufspreis und Rabattsatz) gleichzeitig ab, lädt der erste Aufruf von \texttt{getSupplier()} das COM-Objekt, während alle weiteren Parameter derselben Zeile sofort auf die bereits geladene Instanz zugreifen. Im \texttt{finally}-Block werden sowohl \texttt{supplier} als auch \texttt{article} deterministisch über \texttt{ReleaseCom} freigegeben.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Zuordnung der FactWork-Parameter zu den internen Datenquellen und Ziel-Datentypen.}
+    \label{tab:factwork_datenquellen}
+    \footnotesize
+    \begin{tabularx}{\textwidth}{@{}llXl@{}}
+        \toprule
+        \textbf{FactWork-Subsystem} & \textbf{Parameter}               & \textbf{Interner COM-/OQL-Zugriffspfad}                                    & \textbf{C\#-Typ}  \\
+        \midrule
+        1. Artikel-Stammobjekt      & \texttt{ArticleNumber}           & Aufgelöste \texttt{articleId}                                              & \texttt{string}   \\
+        1. Artikel-Stammobjekt      & \texttt{Description1 / 2}        & \texttt{Bezeichnung}, \texttt{Bezeichnung2} bzw. Set \texttt{Sprachen}     & \texttt{string}   \\
+        1. Artikel-Stammobjekt      & \texttt{ManufacturerTypeNo}      & \texttt{article.GetValue(``Herstellernummer'')}                            & \texttt{string}   \\
+        1. Artikel-Stammobjekt      & \texttt{PackagingUnit}           & \texttt{article.GetValue(``VerpackungsEinheit'')}                          & \texttt{double}   \\
+        1. Artikel-Stammobjekt      & \texttt{SalesPrice(TimesQty)}    & \texttt{VK\_Preise.Preis / article.PreisEinheit}                           & \texttt{double}   \\
+        \midrule
+        2. Lieferanten-Set          & \texttt{OrderNumber}             & \texttt{supplier.GetValue(``Bestellnummer'')}                              & \texttt{string}   \\
+        2. Lieferanten-Set          & \texttt{Supplier}                & \texttt{supplier.GetObject(``Lieferant'').GetValue(``Name1'')}             & \texttt{string}   \\
+        2. Lieferanten-Set          & \texttt{PriceUnit}               & \texttt{supplier.GetValue(``PreisEinheit'')}                               & \texttt{double}   \\
+        2. Lieferanten-Set          & \texttt{PurchasePrice(TimesQty)} & \texttt{supplier.GetObject(``EK\_Preise'').GetValue(``Preis'')}            & \texttt{double}   \\
+        2. Lieferanten-Set          & \texttt{PriceDate}               & \texttt{supplier.GetObject(``EK\_Preise'').GetValue(``PreisDatum'')}       & \texttt{DateTime} \\
+        2. Lieferanten-Set          & \texttt{Discount}                & \texttt{supplier.GetObject(``pRabattGruppe'').GetValue(``RabattSatz'')}    & \texttt{double}   \\
+        \midrule
+        3. Poet-Attribute \& API    & \texttt{PartType}                & \texttt{PoetGetProperty(article, ``Teileart [P8]'')}                       & \texttt{string}   \\
+        3. Poet-Attribute \& API    & \texttt{UlCertificate}           & \texttt{PoetGetProperty(article, ``UL-Zertifikat: USA'')}                  & \texttt{string}   \\
+        3. Poet-Attribute \& API    & \texttt{PowerLoss}               & \texttt{PoetGetProperty(article, ``Verlustleistung'')}                     & \texttt{double}   \\
+        3. Poet-Attribute \& API    & \texttt{Stock / FreeStock}       & \texttt{GetLagerbestand} / \texttt{GetFreienLagerbestand}                  & \texttt{double}   \\
+        \midrule
+        4. Poet-OQL-Datenbank       & \texttt{PurchaseQtyPrevYear}     & OQL \texttt{PtEKInfoExtent} \(\rightarrow\) \texttt{UmsaetzeLetztesJahr}   & \texttt{double}   \\
+        4. Poet-OQL-Datenbank       & \texttt{PurchaseQtyCurrYear}     & OQL \texttt{PtEKInfoExtent} \(\rightarrow\) \texttt{UmsaetzeAktuellesJahr} & \texttt{double}   \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+% ----------------------------------------------------------------------------
+\subsection{Blockbasierte Excel-Datenverarbeitung und die Einzelwerkzeuge (\texttt{Macros.Tools})}
+\label{subsec:einzel_tools}
+
+Aufbauend auf der \texttt{MacroPipeline} und den Hintergrunddiensten stellt das Projekt \texttt{Macros.Tools} die fachlichen Werkzeuge bereit. Um maximale Ausführungsgeschwindigkeit zu erreichen, arbeiten sämtliche Werkzeuge nach dem Prinzip \textbf{Read Block \(\rightarrow\) Process in Memory \(\rightarrow\) Write Block}.
+
+\subsubsection{FactWork-Datenimport (\texttt{FactworkDataImportTool}) und native Typformatierung}
+Das \texttt{FactworkDataImportTool} verbindet die vom Benutzer in Excel markierten Artikel- oder Bestellnummern mit dem \texttt{FactworkArticleService}. Statt Zellen einzeln zu lesen und zu beschreiben, gliedert sich der Durchlauf in drei vektorisierte Schritte:
+
+\begin{enumerate}
+    \item \textbf{Blockweises Einlesen:} Über die Hilfsmethode \texttt{GetColumnRange} (welche die temporären Start- und End-Zellenreferenzen sofort wieder per \texttt{Marshal.ReleaseComObject} freigibt) werden die Eingabeschlüssel und optional die Mengenspalte in jeweils einem einzigen COM-Aufruf über \texttt{sourceRange.Value2} als zweidimensionales Array \texttt{object[,]} in den Arbeitsspeicher gelesen. Bei den Mengen wird direkt geprüft, ob Excel bereits einen nativen \texttt{double}-Wert liefert (\texttt{if (rawValue is double d)}), um unnötige String-Konvertierungen zu vermeiden.
+    \item \textbf{Spaltenpuffer im Arbeitsspeicher:} Für jede aktivierte Zielspalte (\texttt{ArticleMappingEntry}) legt das Tool im RAM ein eigenes Spalten-Array \texttt{new object[rowCount, 1]} an. In der Hauptschleife werden die Werte über den gecachten \texttt{FactworkArticleService} abgerufen und direkt in diese Speicherpuffer eingetragen. Fehlende Artikelnummern werden über ein \texttt{HashSet<string> reportedMissingKeys} entprellt, sodass jede unbekannte Nummer nur genau einmal als Warnung im Ergebnisprotokoll erscheint.
+    \item \textbf{Blockweises Zurückschreiben und typgerechtes \texttt{NumberFormat}:} Abschließend wird für jede Zielspalte das komplette 2D-Array in einem einzigen Schritt (\texttt{targetRange.Value2 = columnBuffers[mapping]}) nach Excel geschrieben. Damit Preise in Excel direkt summierbar sind und führende Nullen bei Artikelnummern nicht verloren gehen, setzt das Tool zudem das invariante Excel-Zahlenformat:
+\end{enumerate}
+
+\begin{lstlisting}[language={[Sharp]C}, basicstyle=\ttfamily\footnotesize, frame=single, breaklines=true, caption={Blockweises Schreiben und typgerechte Formatierung der Zielspalten.}, label={lst:bulkwrite}]
+targetRange = GetColumnRange(ctx.TargetWorksheet, targetCol, bounds.StartRow, bounds.EndRow);
+
+string numberFormat = GetExcelNumberFormat(mapping.Parameter);
+if (numberFormat == "@")
+{
+    // Textformat VOR dem Schreiben setzen, um fuehrende Nullen (z. B. "004512") zu schuetzen
+    targetRange.NumberFormat = "@";
+}
+
+targetRange.Value2 = columnBuffers[mapping];
+
+if (!string.IsNullOrEmpty(numberFormat) && numberFormat != "@")
+{
+    // Waehrungs format ("#,##0.00 [$EUR-de-DE]"), Zahlen ("#,##0.##") oder Datum ("dd.mm.yyyy") setzen
+    targetRange.NumberFormat = numberFormat;
+}
+\end{lstlisting}
+
+Durch die Rückgabe echter numerischer Typen (\texttt{double}, \texttt{DateTime} bzw. \texttt{null} für leere Zellen) aus dem Service in Kombination mit \texttt{targetRange.NumberFormat} werden Preise im deutschen Excel sofort als echte Euro-Beträge (\texttt{1.234,56 \euro}) und Rabattsätze ohne Faktor-100-Verfälschung (\texttt{0.\#\#`` \%''}) dargestellt.
+
+\subsubsection{Überblick über die weiteren Automatisierungswerkzeuge}
+Neben dem Stammdatenimport umfasst die Werkzeugbibliothek spezialisierte Tools für wiederkehrende Aufgaben der Elektrodokumentation, die alle derselben Pipeline- und Speicherarchitektur folgen:
+
+\begin{itemize}
+    \item \textbf{FactWork-Hyperlink-Generator (\texttt{FactworkHyperlinkTool} \& \texttt{FactworkLinkService}):} Erzeugt für Artikel- oder Bestellnummern direkte Deep-Links in das ERP-System, sodass Konstrukteure und Einkäufer aus der Excel-Stückliste per Mausklick direkt in die jeweilige Artikelmaske in FactWork springen können.
+    \item \textbf{BMK-String-Zerlegung (\texttt{SplitBmkStringTool}):} Analysiert komplexe Betriebsmittelkennzeichnungen (nach DIN EN 81346 strukturierte Kennzeichnungsblöcke wie Anlagen-, Orts- und Produktkennzeichen) anhand konfigurierbarer Trennzeichen (\texttt{DelimiterSettings}) im Arbeitsspeicher und teilt diese spaltenweise in der Zieltabelle auf.
+    \item \textbf{Kabelverschraubungs-Zuordnung (\texttt{CableGlandAssignmentTool}):} Wertet Kabeldurchmesser bzw. Kabeltypen aus Kabellisten automatisiert aus und weist die technisch passende Kabelverschraubung samt zugehörigen Parametern zu.
+    \item \textbf{Tabellenübergreifender Datenabgleich (\texttt{SxWReferenceTool}):} Realisiert einen hochperformanten, richtungsunabhängigen Referenzabgleich (vergleichbar mit einer kombinierten \texttt{SVERWEIS}/\texttt{WVERWEIS}- bzw. \texttt{XVERWEIS}-Operation) zwischen beliebigen Quell- und Zielarbeitsmappen. Durch den Aufbau eines Lookup-Dictionaries (\texttt{BuildLookupDictionary}) im Arbeitsspeicher arbeitet das Tool sowohl spalten- als auch zeilenweise in linearer Zeitkomplexität \(\mathcal{O}(n + m)\) und überträgt auf Wunsch (\texttt{CopyFormat}) auch die Zellformatierungen.
+    \item \textbf{Datenbereinigungs-Werkzeuge (\texttt{MarkDoubleRowsTool}, \texttt{RemoveDoubleRowsTool}, \texttt{RemoveEmptyRowsTool}, \texttt{RemoveHyperlinksTool}):} Dienen der Bereinigung roher EPLAN-Exporte. Sie identifizieren oder eliminieren Dubletten anhand von Schlüsselspalten, entfernen Leerzeilen unter Beibehaltung der Bereichsgrenzen (\texttt{RangeBounds}) und bereinigen eingebettete Hyperlinks.
+\end{itemize}
+
+\begin{figure}[htbp]
+    \centering
+    \fbox{\parbox[c][5.0cm][c]{0.92\textwidth}{\centering
+            \textbf{[BILD-PLATZHALTER 6: Vorher-/Nachher-Vergleich einer verarbeiteten Stückliste in Excel]}\\
+            \vspace{0.2cm}
+            \small\textit{Hier einen Screenshot einer durch das Add-In angereicherten Excel-Tabelle einfügen:}\\
+            \footnotesize Darstellung der automatisch eingefügten und angepinnten Kopfzeile (Zeile 1), der formatierten Euro-Preise, der Lagerbestände sowie der automatisch angepassten Spaltenbreiten (\texttt{AutofitColumns}).
+        }}
+    \caption{Ergebnisansicht einer aus EPLAN exportierten und über das TB1-Add-In mit FactWork-Daten angereicherten Stückliste.}
+    \label{fig:excel_ergebnis}
+\end{figure}
+
+% ----------------------------------------------------------------------------
+\subsection{Laufzeitoptimierung beim Kaltstart und Qualitätssicherung}
+\label{subsec:warmup_testing}
+
+Neben der reinen Durchsatzoptimierung bei großen Datenmengen wurden zwei weitere Aspekte für den produktiven Einsatz im Konstruktionsalltag umgesetzt: die Beseitigung der Kaltstart-Verzögerung beim ersten Öffnen eines Werkzeugs sowie eine mehrstufige Teststrategie.
+
+\subsubsection{Asynchrones Pre-JIT-Warmup beim Start von Excel}
+Da .NET-Assemblies standardmäßig in Intermediate Language (IL) ausgeliefert werden, lädt die Laufzeitumgebung verwiesene Bibliotheken (\texttt{Macros.dll}, \texttt{TB1Dialogs.dll} sowie die WPF-Grafik-Engine \texttt{PresentationFramework.dll}) erst in dem Moment in den Arbeitsspeicher, in dem der Benutzer zum ersten Mal auf eine Schaltfläche im Menüband klickt. In Verbindung mit dem Just-In-Time-Compiler (JIT) führt dieser sogenannte \textit{Cold Start} beim ersten Klick sonst zu einer spürbaren Verzögerung von ein bis zwei Sekunden.
+
+Um diese Wartezeit vollständig zu eliminieren, stößt das Add-In in \texttt{ThisAddIn\_Startup} eine asynchrone Initialisierungsroutine (\texttt{WarmupAddIn}) an:
+\begin{enumerate}
+    \item In einem Hintergrund-Task (\texttt{Task.Run}) werden alle Typen und Methoden der Assemblies \texttt{Macros} und \texttt{TB1Dialogs} per Reflection durchlaufen und über \texttt{RuntimeHelpers.PrepareMethod(method.MethodHandle)} vorab durch den JIT-Compiler in nativen x64-Maschinencode übersetzt, ohne den Start von Excel zu blockieren.
+    \item Parallel dazu wird auf dem UI-Thread mit der Priorität \texttt{DispatcherPriority.ApplicationIdle} einmalig ein unsichtbares WPF-\texttt{UserControl} instanziiert. Dadurch ist die gesamte WPF-Render-Pipeline bereits im Hintergrund initialisiert, bevor der Anwender den ersten Button im Ribbon betätigt; sämtliche Dialoge öffnen sich ab dem ersten Klick verzögerungsfrei.
+\end{enumerate}
+
+\subsubsection{Dreistufige Test- und Verifikationsarchitektur}
+Durch die strikte Entkopplung von Benutzeroberfläche (\texttt{TB1Dialogs}) und Ausführungslogik (\texttt{Macros}) lässt sich das Add-In systematisch auf drei Ebenen testen:
+
+\begin{itemize}
+    \item \textbf{Ebene 1 – Reine Unit-Tests (ohne Excel-Prozess):} Algorithmische Hilfsklassen wie die Spaltenbuchstaben-Umrechnung (\texttt{LetterColumnToIndex}), die Bereichsverschiebung in \texttt{RangeBounds} oder die Segmentzerlegung in \texttt{SplitBmkStringTool} werden isoliert in unter \(50\,\text{ms}\) mit xUnit geprüft.
+    \item \textbf{Ebene 2 – Automatisierte STA-COM-Integrationstests:} Über das Attribut \texttt{[StaFact]} und eine gemeinsame \texttt{IClassFixture<ExcelFixture>}, die im Hintergrund eine einzige unsichtbare Excel-Instanz (\texttt{Visible = false}) hält, werden die \texttt{MacroPipeline}, die drei Zielmodi (\texttt{CurrentSheet}, \texttt{NewSheet}, \texttt{NewWorkbook}) und die Einzelwerkzeuge vollautomatisch gegen echte Excel-Arbeitsblätter getestet.
+    \item \textbf{Ebene 3 – SDI-Fokus- und Prozess-Abnahmetests:} Im sichtbaren Modus wird abschließend das Fokusverhalten beim Wechsel zwischen WPF-Dialogen und neuen Arbeitsmappen sowie die rückstandsfreie Terminierung des Prozesses \texttt{EXCEL.EXE} nach dem Schließen der Anwendung verifiziert.
+\end{itemize}
