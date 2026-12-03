@@ -54,13 +54,13 @@ Aus dieser Architekturbrücke ergeben sich zwei zentrale technische Herausforder
 \begin{figure}[H]
     \centering
     \begin{tikzpicture}[
-        node distance=0.55cm and 0.9cm,
-        box/.style={draw=black!65, rounded corners=3pt, minimum height=0.85cm, align=center, font=\footnotesize, fill=white},
-        excelbox/.style={box, fill=blue!6, draw=blue!50!black, minimum width=2.8cm},
-        csbox/.style={box, fill=teal!6, draw=teal!50!black, minimum width=2.8cm},
-        container/.style={draw=black!35, dashed, rounded corners=5pt, inner sep=9pt, fill=black!2},
-        arr/.style={-{Stealth[length=2.3mm]}, thick}
-    ]
+            node distance=0.55cm and 0.9cm,
+            box/.style={draw=black!65, rounded corners=3pt, minimum height=0.85cm, align=center, font=\footnotesize, fill=white},
+            excelbox/.style={box, fill=blue!6, draw=blue!50!black, minimum width=2.8cm},
+            csbox/.style={box, fill=teal!6, draw=teal!50!black, minimum width=2.8cm},
+            container/.style={draw=black!35, dashed, rounded corners=5pt, inner sep=9pt, fill=black!2},
+            arr/.style={-{Stealth[length=2.3mm]}, thick}
+        ]
         % Oben: Zellweiser Zugriff
         \node[excelbox] (ex1) {\textbf{Excel (COM)}\\Tabelle $N \times M$ Zellen};
         \node[csbox, right=3.8cm of ex1] (cs1) {\textbf{.NET / C\# Logik}\\Zellweise Schleife};
@@ -120,58 +120,58 @@ Um die im alten Bestandscode fehlende Trennung der Zuständigkeiten baulich zu e
 \begin{figure}[H]
     \centering
     \resizebox{\textwidth}{!}{%
-    \begin{tikzpicture}[
-        layer/.style={draw=black!65, rounded corners=4pt, minimum width=4.6cm, minimum height=1.35cm, align=center, font=\footnotesize, fill=white},
-        ext/.style={draw=black!65, rounded corners=4pt, minimum width=3.2cm, minimum height=1.15cm, align=center, font=\footnotesize, fill=black!4},
-        arr/.style={-{Stealth[length=2.2mm]}, thick},
-        biarr/.style={{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}, thick},
-        darr/.style={-{Stealth[length=2.2mm]}, thick, dashed},
-        bidarr/.style={{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}, thick, dashed}
-    ]
-        % Mittlere Spalte: die drei Schichten der Solution
-        \node[layer, fill=blue!7, draw=blue!55!black] (host) {\textbf{AddInTB1} (Host \& Ribbon)\\\scriptsize\texttt{ThisAddIn}, \texttt{Ribbon1}};
-        \node[layer, fill=purple!7, draw=purple!55!black, below=1.05cm of host] (ui) {\textbf{TB1Dialogs} (WPF / MVVM)\\\scriptsize\texttt{Views}, \texttt{ViewModels}, \texttt{UserControls},\\ \scriptsize\texttt{DialogSettingsStore}};
-        \node[layer, fill=teal!8, draw=teal!55!black, below=1.05cm of ui] (domain) {\textbf{Macros} (Fachlogik \& Kern)\\\scriptsize\texttt{Core}, \texttt{Tools}, \texttt{Models},\\ \scriptsize\texttt{Services}, \texttt{Utils}, \texttt{Resources}};
+        \begin{tikzpicture}[
+                layer/.style={draw=black!65, rounded corners=4pt, minimum width=4.6cm, minimum height=1.35cm, align=center, font=\footnotesize, fill=white},
+                ext/.style={draw=black!65, rounded corners=4pt, minimum width=3.2cm, minimum height=1.15cm, align=center, font=\footnotesize, fill=black!4},
+                arr/.style={-{Stealth[length=2.2mm]}, thick},
+                biarr/.style={{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}, thick},
+                darr/.style={-{Stealth[length=2.2mm]}, thick, dashed},
+                bidarr/.style={{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}, thick, dashed}
+            ]
+            % Mittlere Spalte: die drei Schichten der Solution
+            \node[layer, fill=blue!7, draw=blue!55!black] (host) {\textbf{AddInTB1} (Host \& Ribbon)\\\scriptsize\texttt{ThisAddIn}, \texttt{Ribbon1}};
+            \node[layer, fill=purple!7, draw=purple!55!black, below=1.05cm of host] (ui) {\textbf{TB1Dialogs} (WPF / MVVM)\\\scriptsize\texttt{Views}, \texttt{ViewModels}, \texttt{UserControls},\\ \scriptsize\texttt{DialogSettingsStore}};
+            \node[layer, fill=teal!8, draw=teal!55!black, below=1.05cm of ui] (domain) {\textbf{Macros} (Fachlogik \& Kern)\\\scriptsize\texttt{Core}, \texttt{Tools}, \texttt{Models},\\ \scriptsize\texttt{Services}, \texttt{Utils}, \texttt{Resources}};
 
-        % Unsichtbarer Platzhalter rechts innerhalb des Solution-Rahmens für den internen Pfeil
-        \node[inner sep=0pt, right=2.15cm of ui] (solpad) {};
+            % Unsichtbarer Platzhalter rechts innerhalb des Solution-Rahmens für den internen Pfeil
+            \node[inner sep=0pt, right=2.15cm of ui] (solpad) {};
 
-        % Linke Spalte: Microsoft Excel über gesamte Höhe der drei Schichten
-        \coordinate[left=4.6cm of host.north west] (extop);
-        \coordinate[left=4.6cm of domain.south west] (exbot);
-        \node[draw=orange!60!black, fill=orange!8, rounded corners=4pt, inner sep=0pt, minimum width=3.2cm, fit=(extop)(exbot)] (excel) {};
-        \node[align=center, font=\footnotesize] at (excel.center) {\textbf{Microsoft Excel}\\[2pt]Host-Prozess\\\& COM-Objektmodell};
+            % Linke Spalte: Microsoft Excel über gesamte Höhe der drei Schichten
+            \coordinate[left=4.6cm of host.north west] (extop);
+            \coordinate[left=4.6cm of domain.south west] (exbot);
+            \node[draw=orange!60!black, fill=orange!8, rounded corners=4pt, inner sep=0pt, minimum width=3.2cm, fit=(extop)(exbot)] (excel) {};
+            \node[align=center, font=\footnotesize] at (excel.center) {\textbf{Microsoft Excel}\\[2pt]Host-Prozess\\\& COM-Objektmodell};
 
-        % Rechte Spalte: FactWork ERP auf unterer Linie von Macros
-        \node[ext, fill=green!7, draw=green!50!black, right=5.4cm of domain, yshift=-10pt] (fw) {\textbf{FactWork ERP}\\COM \& POET-DB};
+            % Rechte Spalte: FactWork ERP auf unterer Linie von Macros
+            \node[ext, fill=green!7, draw=green!50!black, right=5.4cm of domain, yshift=-10pt] (fw) {\textbf{FactWork ERP}\\COM \& POET-DB};
 
-        % Interne Projektabhängigkeiten innerhalb der Solution
-        \draw[arr] (host) -- node[right, font=\scriptsize] {öffnet Dialog} (ui);
-        \draw[arr] (ui) -- node[right, font=\scriptsize] {ruft \texttt{IMacro.Execute}} (domain);
-        \draw[arr] ([yshift=-4pt]host.east) -- ++(0.5cm,0) |- ([yshift=10pt]domain.east)
-            node[pos=0.25, right, font=\scriptsize, align=left] {Undo, Purge\\\& Resources};
+            % Interne Projektabhängigkeiten innerhalb der Solution
+            \draw[arr] (host) -- node[right, font=\scriptsize] {öffnet Dialog} (ui);
+            \draw[arr] (ui) -- node[right, font=\scriptsize] {ruft \texttt{IMacro.Execute}} (domain);
+            \draw[arr] ([yshift=-4pt]host.east) -- ++(0.5cm,0) |- ([yshift=10pt]domain.east)
+                node[pos=0.25, right, font=\scriptsize, align=left] {Undo, Purge\\\& Resources};
 
-        % Externe Kommunikation nach links (Excel)
-        \draw[biarr] (excel.east |- host.center) -- (host.west)
+            % Externe Kommunikation nach links (Excel)
+            \draw[biarr] (excel.east |- host.center) -- (host.west)
             node[pos=0.44, above, font=\scriptsize] {VSTO \& Events};
-        \draw[darr] (ui.west) -- (excel.east |- ui.center)
+            \draw[darr] (ui.west) -- (excel.east |- ui.center)
             node[pos=0.56, above, font=\scriptsize] {Owner-\texttt{Hwnd}}
             node[pos=0.56, below, font=\scriptsize] {(Mappenliste)};
-        \draw[bidarr] (domain.west) -- (excel.east |- domain.center)
+            \draw[bidarr] (domain.west) -- (excel.east |- domain.center)
             node[pos=0.56, above, font=\scriptsize] {COM-Interop}
             node[pos=0.56, below, font=\scriptsize] {(Daten \& Blätter)};
 
-        % Externe Kommunikation nach rechts (FactWork)
-        \draw[bidarr] ([yshift=-10pt]domain.east) -- (fw.west)
-            node[pos=0.73, above, font=\scriptsize] {COM / OQL}
-            node[pos=0.73, below, font=\scriptsize] {(nur FactWork-Tools)};
+            % Externe Kommunikation nach rechts (FactWork)
+            \draw[bidarr] ([yshift=-10pt]domain.east) -- (fw.west)
+                node[pos=0.73, above, font=\scriptsize] {COM / OQL}
+                node[pos=0.73, below, font=\scriptsize] {(nur FactWork-Tools)};
 
-        % Rahmen der Visual-Studio-Solution
-        \begin{scope}[on background layer]
-            \node[draw=black!35, rounded corners=6pt, inner sep=10pt, fit=(host)(ui)(domain)(solpad),
-                  label={[font=\scriptsize\bfseries]above:Visual Studio Solution \texttt{TB1-1.sln} (.NET Framework 4.8.1)}] {};
-        \end{scope}
-    \end{tikzpicture}%
+            % Rahmen der Visual-Studio-Solution
+            \begin{scope}[on background layer]
+                \node[draw=black!35, rounded corners=6pt, inner sep=10pt, fit=(host)(ui)(domain)(solpad),
+                    label={[font=\scriptsize\bfseries]above:Visual Studio Solution \texttt{TB1-1.sln} (.NET Framework 4.8.1)}] {};
+            \end{scope}
+        \end{tikzpicture}%
     }
     \caption{Dreischichtige, zyklenfreie Komponentenarchitektur der Solution \texttt{TB1-1.sln} und Anbindung an externe Systeme.}\label{fig:architektur_dreischicht}
 \end{figure}
@@ -187,13 +187,13 @@ Bei der Konzeption der C\#-Klassenstruktur dienten die fünf \textbf{SOLID-Prinz
     \footnotesize
     \begin{tabularx}{\textwidth}{@{}llX@{}}
         \toprule
-        \textbf{Prinzip} & \textbf{Umsetzung} & \textbf{Konkrete Ausprägung und bewusste Abwägung im Code} \\
+        \textbf{Prinzip}               & \textbf{Umsetzung} & \textbf{Konkrete Ausprägung und bewusste Abwägung im Code}                                                                                                                                                                                                                                                 \\
         \midrule
-        \textbf{S}ingle Responsibility & Hoch & Klare Trennung nach Schichten sowie Spezialisierung in \texttt{MacroPipeline}, \texttt{MacroUndoManager}, \texttt{FactworkArticleService} und Hilfsklassen (\texttt{SelectionHelper}, \texttt{HeaderHelper}, \texttt{FormattingHelper}). \\
-        \textbf{O}pen-Closed & Weitgehend & Neue Werkzeuge implementieren \texttt{IMacro<TOptions>} und nutzen \texttt{MacroPipeline.Run(...)}, ohne bestehenden Infrastrukturcode zu ändern. Lediglich der Button im Ribbon-Designer wird ergänzt. \\
-        \textbf{L}iskov Substitution & Teilweise & Alle Werkzeuge teilen die Basis \texttt{IMacro} für einheitliche Metadaten. Da alle neun Werkzeuge jedoch zwingend Optionen benötigen, ist die parameterlose Methode \texttt{Execute(context)} nicht regulär ausführbar (5~Tools liefern \texttt{Failure}, 4~Tools werfen \texttt{NotSupportedException}). \\
-        \textbf{I}nterface Segregation & Teilweise & Schlankes Basis-Interface \texttt{IMacro} und erweiterndes \texttt{IMacro<in TOptions>}. Verzicht auf 1:1-Interfaces bei Hilfsklassen und Services nach dem YAGNI-Prinzip (\textit{You Aren't Gonna Need It}). \\
-        \textbf{D}ependency Inversion & Minimal & Abstrakte Übergabe über \texttt{Action<MacroExecutionContext>} in der Pipeline sowie über \texttt{IMacro<TOptions>} in \texttt{MacroViewModelBase}. Bewusster Verzicht auf einen Dependency-Injection-Container zugunsten deterministischer \texttt{using}-Blöcke für kurzlebige COM-Referenzen. \\
+        \textbf{S}ingle Responsibility & Hoch               & Klare Trennung nach Schichten sowie Spezialisierung in \texttt{MacroPipeline}, \texttt{MacroUndoManager}, \texttt{FactworkArticleService} und Hilfsklassen (\texttt{SelectionHelper}, \texttt{HeaderHelper}, \texttt{FormattingHelper}).                                                                   \\
+        \textbf{O}pen-Closed           & Weitgehend         & Neue Werkzeuge implementieren \texttt{IMacro<TOptions>} und nutzen \texttt{MacroPipeline.Run(...)}, ohne bestehenden Infrastrukturcode zu ändern. Lediglich der Button im Ribbon-Designer wird ergänzt.                                                                                                    \\
+        \textbf{L}iskov Substitution   & Teilweise          & Alle Werkzeuge teilen die Basis \texttt{IMacro} für einheitliche Metadaten. Da alle neun Werkzeuge jedoch zwingend Optionen benötigen, ist die parameterlose Methode \texttt{Execute(context)} nicht regulär ausführbar (5~Tools liefern \texttt{Failure}, 4~Tools werfen \texttt{NotSupportedException}). \\
+        \textbf{I}nterface Segregation & Teilweise          & Schlankes Basis-Interface \texttt{IMacro} und erweiterndes \texttt{IMacro<in TOptions>}. Verzicht auf 1:1-Interfaces bei Hilfsklassen und Services nach dem YAGNI-Prinzip (\textit{You Aren't Gonna Need It}).                                                                                             \\
+        \textbf{D}ependency Inversion  & Minimal            & Abstrakte Übergabe über \texttt{Action<MacroExecutionContext>} in der Pipeline sowie über \texttt{IMacro<TOptions>} in \texttt{MacroViewModelBase}. Bewusster Verzicht auf einen Dependency-Injection-Container zugunsten deterministischer \texttt{using}-Blöcke für kurzlebige COM-Referenzen.           \\
         \bottomrule
     \end{tabularx}
 \end{table}
@@ -250,14 +250,14 @@ Sämtliche Querschnittsaufgaben vor, während und nach der eigentlichen Tabellen
 \begin{figure}[H]
     \centering
     \begin{tikzpicture}[
-        node distance=0.45cm and 0.9cm,
-        stepbox/.style={draw=black!65, rounded corners=3pt, minimum width=5.6cm, minimum height=0.62cm, align=center, font=\footnotesize, fill=white},
-        guardbox/.style={stepbox, fill=orange!8, draw=orange!60!black},
-        corebox/.style={stepbox, fill=teal!8, draw=teal!55!black},
-        dec/.style={diamond, aspect=2.6, draw=black!65, fill=yellow!10, align=center, font=\scriptsize, inner sep=1pt},
-        errbox/.style={draw=red!60!black, fill=red!7, rounded corners=3pt, minimum width=3.4cm, minimum height=0.62cm, align=center, font=\scriptsize},
-        arr/.style={-{Stealth[length=2.2mm]}, thick}
-    ]
+            node distance=0.45cm and 0.9cm,
+            stepbox/.style={draw=black!65, rounded corners=3pt, minimum width=5.6cm, minimum height=0.62cm, align=center, font=\footnotesize, fill=white},
+            guardbox/.style={stepbox, fill=orange!8, draw=orange!60!black},
+            corebox/.style={stepbox, fill=teal!8, draw=teal!55!black},
+            dec/.style={diamond, aspect=2.6, draw=black!65, fill=yellow!10, align=center, font=\scriptsize, inner sep=1pt},
+            errbox/.style={draw=red!60!black, fill=red!7, rounded corners=3pt, minimum width=3.4cm, minimum height=0.62cm, align=center, font=\scriptsize},
+            arr/.style={-{Stealth[length=2.2mm]}, thick}
+        ]
         \node[stepbox, fill=blue!7, draw=blue!55!black] (start) {\textbf{Start:} \texttt{MacroPipeline.Run(app, destination, action)}};
         \node[dec, below=of start] (prot) {Blattschutz aktiv \&\\ \texttt{CurrentSheet}?};
         \node[errbox, right=1.1cm of prot] (fail1) {Abbruch:\\ \texttt{MacroResult.Failure}};
@@ -389,13 +389,13 @@ Um die Anzahl langsamer COM- und Datenbankaufrufe bei Stücklisten mit wiederkeh
 \begin{figure}[H]
     \centering
     \begin{tikzpicture}[
-        node distance=0.6cm and 1.0cm,
-        box/.style={draw=black!65, rounded corners=3pt, minimum height=0.72cm, align=center, font=\footnotesize, fill=white},
-        cache/.style={box, fill=teal!8, draw=teal!55!black, minimum width=4.3cm},
-        combox/.style={box, fill=orange!8, draw=orange!60!black, minimum width=4.3cm},
-        dec/.style={diamond, aspect=2.5, draw=black!65, fill=yellow!10, align=center, font=\scriptsize, inner sep=1pt},
-        arr/.style={-{Stealth[length=2.2mm]}, thick}
-    ]
+            node distance=0.6cm and 1.0cm,
+            box/.style={draw=black!65, rounded corners=3pt, minimum height=0.72cm, align=center, font=\footnotesize, fill=white},
+            cache/.style={box, fill=teal!8, draw=teal!55!black, minimum width=4.3cm},
+            combox/.style={box, fill=orange!8, draw=orange!60!black, minimum width=4.3cm},
+            dec/.style={diamond, aspect=2.5, draw=black!65, fill=yellow!10, align=center, font=\scriptsize, inner sep=1pt},
+            arr/.style={-{Stealth[length=2.2mm]}, thick}
+        ]
         \node[box, fill=blue!7, draw=blue!55!black, minimum width=4.6cm] (in) {Eingang: \texttt{inputNumber}, Sprache, Menge, \texttt{paramSet}};
         \node[dec, below=0.55cm of in] (isid) {Ist Eingabe\\FW-Nummer?};
 
@@ -423,7 +423,7 @@ Um die Anzahl langsamer COM- und Datenbankaufrufe bei Stücklisten mit wiederkeh
 \subsubsection{Generierung von FactWork-Deep-Links (\texttt{FactworkLinkService})}
 Für die direkte Verknüpfung von Excel-Zellen mit der Artikelmaske in FactWork kapselt \texttt{FactworkLinkService} den Aufbau unternehmensinterner Deep-Links. Nach Auflösung der Artikelnummer liest der Dienst die eindeutige interne Objektkennung \texttt{GetStringID()} sowie die letzten beiden Zeichen des logischen Datenbanknamens (\texttt{GetDatabase().GetLogicalName()}) aus und setzt daraus eine URI nach dem Schema
 \[
-\texttt{factwork://OpenView?ID=139\&REFID=<UrlEncode(StringID)>\&BASE=<DB>}
+    \texttt{factwork://OpenView?ID=139\&REFID=<UrlEncode(StringID)>\&BASE=<DB>}
 \]
 zusammen. Eine eigene \texttt{UrlEncode}-Hilfsmethode kodiert dabei sämtliche nicht-alphanumerischen Zeichen hexadezimal (\texttt{\%XX}), sodass auch Sonderzeichen innerhalb interner POET-Kennungen gültige Excel-Hyperlinks ergeben.
 
@@ -522,17 +522,17 @@ Tabelle~\ref{tab:tools_uebersicht} fasst alle neun auf Basis der neuen Infrastru
     \footnotesize
     \begin{tabularx}{\textwidth}{@{}llXl@{}}
         \toprule
-        \textbf{Werkzeugklasse} & \textbf{Ribbon-Funktion} & \textbf{Fachliche Hauptaufgabe} & \textbf{I/O-Strategie} \\
+        \textbf{Werkzeugklasse}           & \textbf{Ribbon-Funktion}              & \textbf{Fachliche Hauptaufgabe}                                   & \textbf{I/O-Strategie}        \\
         \midrule
-        \texttt{FactworkDataImportTool} & FactWork Artikeldaten & Importiert bis zu 21 ERP-Stammdaten inkl. Sprache \& Menge & Bulk \texttt{object[,]} \\
-        \texttt{FactworkHyperlinkTool} & FactWork Artikel-Links & Erzeugt \texttt{factwork://}-Deep-Links auf Artikel & Zellweise (COM) \\
-        \texttt{SplitBmkStringTool} & BMK/String aufteilen & Zerlegt BMK nach bis zu 5 Trennzeichen in Spalten & Bulk \texttt{object[,]} \\
-        \texttt{SxWReferenceTool} & SxW-Verweis & Mappenübergreifender Spalten-/Zeilenabgleich ($\mathcal{O}(N+M)$) & Bulk \texttt{object[,]} \\
-        \texttt{RemoveDoubleRowsTool} & Doppelte Zeilen löschen & Entfernt Duplikate, zählt \& summiert optional Mengen & Zellweise + Row-Delete \\
-        \texttt{MarkDoubleRowsTool} & Doppelte Zeilen markieren & Gruppiert Duplikate räumlich \& färbt abwechselnd & Zellweise + Cut/Insert \\
-        \texttt{RemoveEmptyRowsTool} & Leere Zeilen löschen & Löscht komplett leere Zeilen von unten nach oben & Zeilenweise (\texttt{CountA}) \\
-        \texttt{RemoveHyperlinksTool} & Hyperlinks entfernen & Entfernt Links \& Link-Optik bei Erhalt der Zellinhalte & Bulk-Range \\
-        \texttt{CableGlandAssignmentTool} & Kabel $\leftrightarrow$ Verschraubung & Kopiert zentrale Zuordnungsliste aus Netzlaufwerk-Vorlage & Blatt-Kopie \\
+        \texttt{FactworkDataImportTool}   & FactWork Artikeldaten                 & Importiert bis zu 21 ERP-Stammdaten inkl. Sprache \& Menge        & Bulk \texttt{object[,]}       \\
+        \texttt{FactworkHyperlinkTool}    & FactWork Artikel-Links                & Erzeugt \texttt{factwork://}-Deep-Links auf Artikel               & Zellweise (COM)               \\
+        \texttt{SplitBmkStringTool}       & BMK/String aufteilen                  & Zerlegt BMK nach bis zu 5 Trennzeichen in Spalten                 & Bulk \texttt{object[,]}       \\
+        \texttt{SxWReferenceTool}         & SxW-Verweis                           & Mappenübergreifender Spalten-/Zeilenabgleich ($\mathcal{O}(N+M)$) & Bulk \texttt{object[,]}       \\
+        \texttt{RemoveDoubleRowsTool}     & Doppelte Zeilen löschen               & Entfernt Duplikate, zählt \& summiert optional Mengen             & Zellweise + Row-Delete        \\
+        \texttt{MarkDoubleRowsTool}       & Doppelte Zeilen markieren             & Gruppiert Duplikate räumlich \& färbt abwechselnd                 & Zellweise + Cut/Insert        \\
+        \texttt{RemoveEmptyRowsTool}      & Leere Zeilen löschen                  & Löscht komplett leere Zeilen von unten nach oben                  & Zeilenweise (\texttt{CountA}) \\
+        \texttt{RemoveHyperlinksTool}     & Hyperlinks entfernen                  & Entfernt Links \& Link-Optik bei Erhalt der Zellinhalte           & Bulk-Range                    \\
+        \texttt{CableGlandAssignmentTool} & Kabel $\leftrightarrow$ Verschraubung & Kopiert zentrale Zuordnungsliste aus Netzlaufwerk-Vorlage         & Blatt-Kopie                   \\
         \bottomrule
     \end{tabularx}
 \end{table}
@@ -592,10 +592,10 @@ Der Kernalgorithmus \texttt{AnalyseSegments} berücksichtigt eine wichtige Feinh
 \begin{figure}[H]
     \centering
     \begin{tikzpicture}[
-        cell/.style={draw=black!65, minimum height=0.65cm, align=center, font=\ttfamily\footnotesize, fill=white},
-        hdr/.style={cell, fill=yellow!15, font=\sffamily\footnotesize\bfseries},
-        arr/.style={-{Stealth[length=2.2mm]}, thick, teal!60!black}
-    ]
+            cell/.style={draw=black!65, minimum height=0.65cm, align=center, font=\ttfamily\footnotesize, fill=white},
+            hdr/.style={cell, fill=yellow!15, font=\sffamily\footnotesize\bfseries},
+            arr/.style={-{Stealth[length=2.2mm]}, thick, teal!60!black}
+        ]
         % Ausgabespalten unten zuerst als Anker
         \node[hdr, minimum width=1.6cm] (h1) at (-3.2, 0) {\texttt{==}};
         \node[hdr, minimum width=1.6cm, right=0pt of h1] (h2) {\texttt{++}};
@@ -680,19 +680,19 @@ Algorithmisch arbeitet das Werkzeug in $\mathcal{O}(N + M)$-Zeit (vgl.\ Abbildun
 \begin{figure}[H]
     \centering
     \resizebox{\textwidth}{!}{%
-    \begin{tikzpicture}[
-        node distance=0.55cm and 1.8cm,
-        box/.style={draw=black!65, rounded corners=3pt, minimum height=0.9cm, align=center, font=\footnotesize, fill=white, inner sep=6pt},
-        arr/.style={-{Stealth[length=2.2mm]}, thick}
-    ]
-        \node[box, fill=orange!8, draw=orange!60!black, minimum width=3.8cm] (src) {\textbf{Quelltabelle (bel.\ Mappe/Blatt)}\\Spalte \textit{oder} Zeile\\(Referenz + Wert)};
-        \node[box, fill=teal!8, draw=teal!55!black, minimum width=3.8cm, right=1.85cm of src] (dict) {\textbf{RAM Hash-Dictionary}\\Schlüssel $\rightarrow$ Wert\\Aufbau in $\mathcal{O}(N)$};
-        \node[box, fill=blue!7, draw=blue!55!black, minimum width=3.8cm, right=1.85cm of dict] (tgt) {\textbf{Zieltabelle (Aktives Blatt)}\\Spalte \textit{oder} Zeile\\Abgleich in $\mathcal{O}(M)$};
+        \begin{tikzpicture}[
+                node distance=0.55cm and 1.8cm,
+                box/.style={draw=black!65, rounded corners=3pt, minimum height=0.9cm, align=center, font=\footnotesize, fill=white, inner sep=6pt},
+                arr/.style={-{Stealth[length=2.2mm]}, thick}
+            ]
+            \node[box, fill=orange!8, draw=orange!60!black, minimum width=3.8cm] (src) {\textbf{Quelltabelle (bel.\ Mappe/Blatt)}\\Spalte \textit{oder} Zeile\\(Referenz + Wert)};
+            \node[box, fill=teal!8, draw=teal!55!black, minimum width=3.8cm, right=1.85cm of src] (dict) {\textbf{RAM Hash-Dictionary}\\Schlüssel $\rightarrow$ Wert\\Aufbau in $\mathcal{O}(N)$};
+            \node[box, fill=blue!7, draw=blue!55!black, minimum width=3.8cm, right=1.85cm of dict] (tgt) {\textbf{Zieltabelle (Aktives Blatt)}\\Spalte \textit{oder} Zeile\\Abgleich in $\mathcal{O}(M)$};
 
-        \draw[arr] (src) -- node[above, font=\scriptsize] {2\,$\times$\,Bulk-Read} (dict);
-        \draw[arr] (dict) -- node[above, font=\scriptsize] {1\,$\times$\,Bulk-Write} (tgt);
-        \draw[arr, dashed] (src.south) -- ++(0,-0.55cm) -| (tgt.south) node[pos=0.25, below, font=\scriptsize] {Optional: \texttt{PasteSpecial(xlPasteFormats)}};
-    \end{tikzpicture}%
+            \draw[arr] (src) -- node[above, font=\scriptsize] {2\,$\times$\,Bulk-Read} (dict);
+            \draw[arr] (dict) -- node[above, font=\scriptsize] {1\,$\times$\,Bulk-Write} (tgt);
+            \draw[arr, dashed] (src.south) -- ++(0,-0.55cm) -| (tgt.south) node[pos=0.25, below, font=\scriptsize] {Optional: \texttt{PasteSpecial(xlPasteFormats)}};
+        \end{tikzpicture}%
     }
     \caption{Ablauf des \texttt{SxWReferenceTool}: Richtungsunabhängiger Abgleich in $\mathcal{O}(N+M)$ mit minimalen COM-Transfers.}\label{fig:sxw_tikz}
 \end{figure}
