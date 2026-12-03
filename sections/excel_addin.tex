@@ -1,0 +1,766 @@
+% !TeX root = ../main.tex
+\section{Neukonzeption und Architektur-Refactoring eines Excel-Add-Ins für die Elektrokonstruktion}\label{sec:excel_addin}
+
+\subsection{Einleitung, Ausgangslage und Zielsetzung}\label{subsec:einleitung_ausgangslage}
+
+\subsubsection{Fachlicher Hintergrund in der Elektrokonstruktion}
+In der Abteilung TB1 (Hardware-Engineering und Elektroplanung) bildet die Durchgängigkeit zwischen elektrischer Schaltplanprojektierung, mechanischer Fertigung und kaufmännischer Auftragsabwicklung eine zentrale Grundlage für wirtschaftliches Arbeiten. Während Stromlaufpläne, Klemmen- und Kabellisten im CAE-System \textit{EPLAN Electric P8} erstellt werden, erfolgen die Materialbeschaffung, Preiskalkulation und Lagerverwaltung im unternehmensweiten ERP-System \textit{FactWork}.
+
+\smallskip
+An der Schnittstelle zwischen beiden Systemen nimmt \textit{Microsoft Excel} eine zentrale Rolle als universelles Austausch- und Bearbeitungsformat ein. Stücklisten, Betriebsmittelverzeichnisse und Bestellübersichten werden regelmäßig aus EPLAN exportiert, um sie für Einkauf, Schaltschrankbau oder Kundenfreigaben aufzubereiten, mit aktuellen kaufmännischen Stammdaten aus FactWork anzureichern und strukturell zu bereinigen. Viele dieser Arbeitsschritte -- etwa das Zerlegen mehrteiliger Betriebsmittelkennzeichnungen (BMK) nach DIN~EN~IEC~81346, das Abgleichen von Tabellen über mehrere Arbeitsmappen hinweg oder das Verdichten doppelter Artikelpositionen -- lassen sich mit Standard-Excel-Funktionen nur umständlich, fehleranfällig oder mit hohem manuellem Zeitaufwand umsetzen.
+
+\subsubsection{Ausgangslage und Problemstellung}
+Zur Automatisierung dieser wiederkehrenden Tabellenarbeiten existierte in der Abteilung historisch ein gewachsenes Makro-Add-In auf Basis von VBA (\textit{Visual Basic for Applications}, Datei \texttt{TB1-Makro.xlsm}) sowie ein erster, bereits nach C\# übertragener Codebestand. Bei der Analyse dieses vorhandenen C\#-Codes zeigte sich jedoch, dass die reine Sprachumstellung noch keine nachhaltig wartbare Softwarelösung hervorgebracht hatte:
+\begin{itemize}
+    \item \textbf{Fehlende Gesamtarchitektur:} Es existierte keine erkennbare Schichttrennung zwischen Benutzeroberfläche, Excel-Steuerung und fachlicher Verarbeitungslogik. Dialogfenster griffen direkt auf Tabellenblätter zu und enthielten teilweise eigene Verarbeitungsroutinen.
+    \item \textbf{Uneinheitliche Werkzeugumsetzung:} Jedes der Werkzeuge war historisch gewachsen und individuell implementiert. Wiederkehrende Aufgaben wie Bereichsauswahl, Kopfzeilenerstellung, Fehlerbehandlung oder das Anlegen neuer Zielblätter waren mehrfach und mit abweichendem Verhalten dupliziert.
+    \item \textbf{Fehlende Sicherheits- und Rückgängig-Mechanismen:} Da programmatische Änderungen über die Excel-Schnittstelle den regulären \glqq Rückgängig\grqq{}-Verlauf (\texttt{Strg+Z}) von Excel vollständig leeren, führten fehlerhafte Parameter oder Versehen beim Bearbeiten des aktiven Blatts potenziell zu unmittelbarem Datenverlust. Eine Prüfung auf Blattschutz fehlte durchgängig.
+    \item \textbf{Performance-Engpässe und fehlendes Caching:} Einzelzellzugriffe in Schleifen sowie wiederholte Datenbankabfragen identischer Artikelnummern gegen FactWork führten bei umfangreichen Stücklisten zu spürbaren Wartezeiten.
+\end{itemize}
+
+\subsubsection{Zielsetzung des Praxissemester-Projekts}
+Ziel der Arbeit war es, das bestehende Excel-Add-In von Grund auf architektonisch neu zu konzipieren und sämtliche Werkzeuge konsistent auf eine gemeinsame, moderne Codebasis zu überführen. Im Einzelnen sollten dabei folgende Anforderungen erfüllt werden:
+\begin{enumerate}
+    \item Entwurf einer klaren, zyklenfreien \textbf{Dreischichtenarchitektur} mit sauberer Trennung von Host-Integration, grafischer Oberfläche und UI-unabhängiger Geschäftslogik.
+    \item Einführung einer zentralen \textbf{Ausführungspipeline}, die Querschnittsaufgaben wie UI-Leistungsoptimierung, Blattschutzprüfung, Zielblatt-Erzeugung, Fehlerisolierung und einen eigenen \textbf{Rückgängig-Mechanismus} für alle Werkzeuge einheitlich sicherstellt.
+    \item Deutliche \textbf{Steigerung der Ausführungsgeschwindigkeit} durch vektorisierte Blockzugriffe auf Excel-Bereiche sowie durch einen zweistufigen Zwischenspeicher (Cache) für FactWork-Artikeldaten.
+    \item Aufbau eines \textbf{modularen UI-Baukastens} mit persistenter Speicherung der letzten Benutzereinstellungen pro Werkzeug.
+    \item Vollständige und homogene \textbf{Neuimplementierung aller neun Werkzeuge} auf Basis dieser Infrastruktur bei gleichzeitig einfacher Erweiterbarkeit um künftige Funktionen.
+\end{enumerate}
+
+% ============================================================================
+\subsection{Technologische Grundlagen und Systemumgebung}\label{subsec:tech_grundlagen}
+
+\subsubsection{Integration in Excel über VSTO und das .NET Framework}
+Das Add-In basiert auf \textbf{VSTO} (\textit{Visual Studio Tools for Office}) unter dem \textbf{.NET Framework 4.8.1} in der Programmiersprache C\#. Im Unterschied zu klassischen VBA-Makros, die direkt in einer Excel-Arbeitsmappe eingebettet sind, oder externen Python-Skripten, die Excel von außen fernsteuern, wird ein VSTO-Add-In als kompilierte Programmbibliothek (\texttt{.dll}) beim Start von Excel automatisch in denselben Prozessraum geladen (\texttt{LoadBehavior = 3}).
+
+\smallskip
+Dies bietet drei wesentliche Vorteile: Erstens steht die gesamte statische Typsicherheit und moderne Standardbibliothek von .NET zur Verfügung. Zweitens integriert sich das Add-In nahtlos als eigener Reiter in das Excel-Menüband (\textit{Ribbon}) und steht in jeder beliebigen Arbeitsmappe sofort bereit. Drittens lässt sich die Anwendung über die Microsoft-Technik \textit{ClickOnce} zentral auf einem Netzlaufwerk bereitstellen; beim Start von Excel prüft die Laufzeitumgebung automatisch im Hintergrund, ob eine neue Programmversion vorliegt, und aktualisiert die Arbeitsplatzinstallation ohne manuelle Eingriffe. Da VSTO-Bibliotheken direkt in den nativen Excel-Prozess geladen werden, muss beim Übersetzen lediglich die Prozessorarchitektur (32-Bit \texttt{x86} bzw. 64-Bit \texttt{x64}) exakt zur installierten Excel- und FactWork-Version passen.
+
+\subsubsection{Kommunikation über die COM-Schnittstelle und Speicherverwaltung}
+Sowohl Microsoft Excel als auch das ERP-System FactWork sind intern nicht in .NET geschrieben, sondern stellen ihre Programmierschnittstellen über das \textbf{Component Object Model (COM)} bereit. Technisch lässt sich COM mit binär standardisierten, sprachunabhängigen virtuellen Methodentabellen (\textit{vtables}) in C++ vergleichen. Um zwischen der verwalteten .NET-Welt (C\#) und der nativen COM-Welt (Excel/FactWork) zu vermitteln, erzeugt die Laufzeitumgebung für jedes angesprochene Objekt eine dünne Übersetzungsschicht, einen sogenannten \textit{Runtime Callable Wrapper} (RCW).
+
+\smallskip
+Aus dieser Architekturbrücke ergeben sich zwei zentrale technische Herausforderungen, die im gesamten Add-In konsequent berücksichtigt werden mussten:
+
+\begin{enumerate}
+    \item \textbf{Aufwand bei Grenzübergängen (Marshaling) und Blocktransfer:}
+          Jeder einzelne Aufruf einer Zelle -- etwa das Auslesen eines Zellwerts über \texttt{Cells[r, c].Value2} -- überschreitet die Grenze zwischen .NET und dem nativen Excel-Kern. Dies verursacht erheblichen Protokollierungs- und Typkonvertierungsaufwand (\textit{Marshaling}). Die datenintensiven Werkzeuge lesen daher komplette Tabellenbereiche mit einem einzigen Aufruf als zweidimensionales Array (\texttt{object[,]}) in den Arbeitsspeicher ein, verarbeiten alle Daten rein in C\# und schreiben das Ergebnis als kompletten Block zurück (vgl.\ Abbildung~\ref{fig:com_bulk_vs_cell}).
+
+    \item \textbf{Deterministische Speicherfreigabe:}
+          Während C\# für normale Objekte eine automatische Speicherbereinigung (\textit{Garbage Collector}) einsetzt, verwaltet COM seinen Lebenszyklus in C++-Manier über interne Referenzzähler. Wird ein Excel- oder FactWork-Handle nicht explizit freigegeben, bleibt der Referenzzähler erhöht, sodass im Extremfall versteckte Excel-Prozesse im Arbeitsspeicher zurückbleiben. Aus diesem Grund werden sämtliche COM-Referenzen konsequent in \texttt{try/finally}-Blöcken über \texttt{Marshal.ReleaseComObject(...)} deterministisch dekrementiert oder über die Schnittstelle \texttt{IDisposable} in \texttt{using}-Blöcken gekapselt. Dabei gilt im Quellcode zudem die sogenannte \textit{Two-Dot-Rule}: Verkettete Punktzugriffe auf COM-Objekte werden möglichst aufgelöst und Zwischenobjekte einzeln in lokalen Variablen gehalten, damit jedes erzeugte Zwischen-Handle gezielt freigegeben werden kann.
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        node distance=0.55cm and 0.9cm,
+        box/.style={draw=black!65, rounded corners=3pt, minimum height=0.85cm, align=center, font=\footnotesize, fill=white},
+        excelbox/.style={box, fill=blue!6, draw=blue!50!black, minimum width=2.8cm},
+        csbox/.style={box, fill=teal!6, draw=teal!50!black, minimum width=2.8cm},
+        container/.style={draw=black!35, dashed, rounded corners=5pt, inner sep=9pt, fill=black!2},
+        arr/.style={-{Stealth[length=2.3mm]}, thick}
+    ]
+        % Oben: Zellweiser Zugriff
+        \node[excelbox] (ex1) {\textbf{Excel (COM)}\\Tabelle $N \times M$ Zellen};
+        \node[csbox, right=3.8cm of ex1] (cs1) {\textbf{.NET / C\# Logik}\\Zellweise Schleife};
+
+        \draw[arr, red!70!black] ([yshift=6pt]ex1.east) -- node[above, font=\scriptsize, align=center] {$N \times M$ Lese-COM-Aufrufe} ([yshift=6pt]cs1.west);
+        \draw[arr, red!70!black] ([yshift=-6pt]cs1.west) -- node[below, font=\scriptsize, align=center] {$N \times M$ Schreib-COM-Aufrufe} ([yshift=-6pt]ex1.east);
+
+        \node[font=\footnotesize\bfseries, text=red!65!black, anchor=west] at ([yshift=0.9cm]ex1.north west) {A) Naiver Ansatz: Einzelzellzugriff (hoher Marshaling-Overhead)};
+
+        \begin{scope}[on background layer]
+            \node[container, fit=(ex1)(cs1)] (bg1) {};
+        \end{scope}
+
+        % Unten: Blocktransfer
+        \node[excelbox, below=1.85cm of ex1] (ex2) {\textbf{Excel (COM)}\\Tabelle $N \times M$ Zellen};
+        \node[csbox, right=3.8cm of ex2] (cs2) {\textbf{.NET / C\# RAM}\\2D-Array \texttt{object[,]}};
+
+        \draw[arr, green!50!black] ([yshift=7pt]ex2.east) -- node[above, font=\scriptsize] {1\,$\times$\,Block-Read (\texttt{Value2})} ([yshift=7pt]cs2.west);
+        \draw[arr, green!50!black] ([yshift=-7pt]cs2.west) -- node[below, font=\scriptsize] {1\,$\times$\,Block-Write (\texttt{Value2})} ([yshift=-7pt]ex2.east);
+        \draw[arr, teal!60!black, loop right, distance=0.8cm] (cs2.east) to node[right, font=\scriptsize, align=left] {Verarbeitung\\komplett im RAM} (cs2.east);
+
+        \node[font=\footnotesize\bfseries, text=green!45!black, anchor=west] at ([yshift=0.9cm]ex2.north west) {B) Optimierter Ansatz im Add-In: Vektorisierter Blocktransfer};
+
+        \begin{scope}[on background layer]
+            \node[container, fit=(ex2)(cs2)] (bg2) {};
+        \end{scope}
+    \end{tikzpicture}
+    \caption{Performance-Prinzip beim Datenaustausch zwischen .NET und Excel-COM: Vermeidung von Marshaling-Latenz durch vektorisierte 2D-Blocktransfers.}\label{fig:com_bulk_vs_cell}
+\end{figure}
+
+\subsubsection{Oberflächenarchitektur mit WPF, XAML und dem MVVM-Muster}
+Für sämtliche Konfigurationsdialoge wird die \textit{Windows Presentation Foundation} (WPF) eingesetzt. Das grafische Layout wird dabei nicht prozedural im C\#-Code zusammengebaut, sondern deklarativ in der XML-Dialektbeschreibung \textbf{XAML} definiert. Die Anbindung der Programmlogik erfolgt nach dem Entwurfsmuster \textbf{MVVM} (\textit{Model -- View -- ViewModel}), das eine strikte Trennung in drei Rollen vorsieht:
+\begin{itemize}
+    \item \textbf{Model:} Reine Datenklassen ohne Bezug zur Oberfläche. Im Add-In sind dies die Optionsmodelle (z.\,B.\ Auswahlspalte, Zielblatt, Sprachwahl), die der Benutzer im Dialog konfiguriert.
+    \item \textbf{View:} Das reine WPF-Fenster (\texttt{.xaml}) ohne Geschäftslogik. Es beschreibt ausschließlich Steuerelemente, Abstände und Layout.
+    \item \textbf{ViewModel:} Das Bindeglied zwischen View und Model. Es stellt die Optionen für die Oberfläche bereit, prüft ob eine Ausführung zulässig ist, und kapselt Benutzeraktionen als Befehle (\texttt{ICommand}).
+\end{itemize}
+Die Verbindung zwischen View und ViewModel erfolgt über automatische \textbf{Datenbindung} (\textit{Data Binding}): Sobald der Anwender beispielsweise ein Kontrollkästchen anklickt, aktualisiert WPF selbstständig die entsprechende Eigenschaft im Model. Umgekehrt informiert das ViewModel die Oberfläche über das Ereignis \texttt{PropertyChanged}, sobald sich Werte programmatisch ändern, woraufhin WPF betroffene Felder oder Schaltflächen automatisch neu zeichnet oder sperrt.
+
+% ============================================================================
+\subsection{Dreischichtige Gesamtarchitektur und Entwurfsprinzipien}\label{subsec:gesamtarchitektur}
+
+\subsubsection{Physische Projektaufteilung der Visual-Studio-Solution}
+Um die im alten Bestandscode fehlende Trennung der Zuständigkeiten baulich zu erzwingen, wurde die Visual-Studio-Solution \texttt{TB1-1.sln} physisch in drei separate Projekte (Assemblies) gegliedert (vgl.\ Abbildung~\ref{fig:architektur_dreischicht}):
+
+\begin{enumerate}
+    \item \textbf{Host- und Menübandschicht (\texttt{AddInTB1}):}
+          Bildet den technischen Einstiegspunkt für die VSTO-Laufzeitumgebung. Dieses Projekt kennt Excel beim Start, definiert den Menüband-Reiter \texttt{F.EE TB1-Tool}, verwaltet die Aktivierung der Rückgängig-Schaltfläche und instanziiert beim Klick auf ein Werkzeug das zugehörige ViewModel samt Dialogfenster. Eigene Tabellenoperationen finden hier nicht statt.
+
+    \item \textbf{Präsentationsschicht (\texttt{TB1Dialogs}):}
+          Enthält alle neun WPF-Dialogfenster, eine generische ViewModel-Basisklasse, die neun werkzeugspezifischen ViewModels, sechs wiederverwendbare Eingabebausteine (\texttt{UserControls}), Wertkonverter sowie den Dienst zur lokalen Speicherung der Dialogeinstellungen (\texttt{Dialog\-Settings\-Store}). Die Präsentationsschicht referenziert ausschließlich \texttt{Macros} und führt keine fachlichen Berechnungen auf Excel-Zellen aus (einzige Ausnahme ist ein rein lesendes Auslesen geöffneter Mappen- und Blattnamen für die Auswahllisten des \texttt{SxW\-Reference\-View\-Model}).
+
+    \item \textbf{Domänen-, Service- und Infrastrukturschicht (\texttt{Macros}):}
+          Bildet den UI-unabhängigen Kern des Add-Ins und besitzt \textbf{keinerlei Verweis} auf \texttt{TB1Dialogs} oder \texttt{AddInTB1}. Hier liegen die zentrale Ausführungspipeline (\texttt{MacroPipeline}), der Rückgängig-Manager (\texttt{MacroUndoManager}), die Optionsmodelle, die gekapselten FactWork-Dienste, allgemeine Excel-Hilfsklassen sowie sämtliche neun Werkzeug-Implementierungen.
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \resizebox{\textwidth}{!}{%
+    \begin{tikzpicture}[
+        layer/.style={draw=black!65, rounded corners=4pt, minimum width=4.6cm, minimum height=1.35cm, align=center, font=\footnotesize, fill=white},
+        ext/.style={draw=black!65, rounded corners=4pt, minimum width=3.2cm, minimum height=1.15cm, align=center, font=\footnotesize, fill=black!4},
+        arr/.style={-{Stealth[length=2.2mm]}, thick},
+        biarr/.style={{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}, thick},
+        darr/.style={-{Stealth[length=2.2mm]}, thick, dashed},
+        bidarr/.style={{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}, thick, dashed}
+    ]
+        % Mittlere Spalte: die drei Schichten der Solution
+        \node[layer, fill=blue!7, draw=blue!55!black] (host) {\textbf{AddInTB1} (Host \& Ribbon)\\\scriptsize\texttt{ThisAddIn}, \texttt{Ribbon1}};
+        \node[layer, fill=purple!7, draw=purple!55!black, below=1.05cm of host] (ui) {\textbf{TB1Dialogs} (WPF / MVVM)\\\scriptsize\texttt{Views}, \texttt{ViewModels}, \texttt{UserControls},\\ \scriptsize\texttt{DialogSettingsStore}};
+        \node[layer, fill=teal!8, draw=teal!55!black, below=1.05cm of ui] (domain) {\textbf{Macros} (Fachlogik \& Kern)\\\scriptsize\texttt{Core}, \texttt{Tools}, \texttt{Models},\\ \scriptsize\texttt{Services}, \texttt{Utils}, \texttt{Resources}};
+
+        % Unsichtbarer Platzhalter rechts innerhalb des Solution-Rahmens für den internen Pfeil
+        \node[inner sep=0pt, right=2.15cm of ui] (solpad) {};
+
+        % Linke Spalte: Microsoft Excel über gesamte Höhe der drei Schichten
+        \coordinate[left=4.6cm of host.north west] (extop);
+        \coordinate[left=4.6cm of domain.south west] (exbot);
+        \node[draw=orange!60!black, fill=orange!8, rounded corners=4pt, inner sep=0pt, minimum width=3.2cm, fit=(extop)(exbot)] (excel) {};
+        \node[align=center, font=\footnotesize] at (excel.center) {\textbf{Microsoft Excel}\\[2pt]Host-Prozess\\\& COM-Objektmodell};
+
+        % Rechte Spalte: FactWork ERP auf unterer Linie von Macros
+        \node[ext, fill=green!7, draw=green!50!black, right=5.4cm of domain, yshift=-10pt] (fw) {\textbf{FactWork ERP}\\COM \& POET-DB};
+
+        % Interne Projektabhängigkeiten innerhalb der Solution
+        \draw[arr] (host) -- node[right, font=\scriptsize] {öffnet Dialog} (ui);
+        \draw[arr] (ui) -- node[right, font=\scriptsize] {ruft \texttt{IMacro.Execute}} (domain);
+        \draw[arr] ([yshift=-4pt]host.east) -- ++(0.5cm,0) |- ([yshift=10pt]domain.east)
+            node[pos=0.25, right, font=\scriptsize, align=left] {Undo, Purge\\\& Resources};
+
+        % Externe Kommunikation nach links (Excel)
+        \draw[biarr] (excel.east |- host.center) -- (host.west)
+            node[pos=0.44, above, font=\scriptsize] {VSTO \& Events};
+        \draw[darr] (ui.west) -- (excel.east |- ui.center)
+            node[pos=0.56, above, font=\scriptsize] {Owner-\texttt{Hwnd}}
+            node[pos=0.56, below, font=\scriptsize] {(Mappenliste)};
+        \draw[bidarr] (domain.west) -- (excel.east |- domain.center)
+            node[pos=0.56, above, font=\scriptsize] {COM-Interop}
+            node[pos=0.56, below, font=\scriptsize] {(Daten \& Blätter)};
+
+        % Externe Kommunikation nach rechts (FactWork)
+        \draw[bidarr] ([yshift=-10pt]domain.east) -- (fw.west)
+            node[pos=0.73, above, font=\scriptsize] {COM / OQL}
+            node[pos=0.73, below, font=\scriptsize] {(nur FactWork-Tools)};
+
+        % Rahmen der Visual-Studio-Solution
+        \begin{scope}[on background layer]
+            \node[draw=black!35, rounded corners=6pt, inner sep=10pt, fit=(host)(ui)(domain)(solpad),
+                  label={[font=\scriptsize\bfseries]above:Visual Studio Solution \texttt{TB1-1.sln} (.NET Framework 4.8.1)}] {};
+        \end{scope}
+    \end{tikzpicture}%
+    }
+    \caption{Dreischichtige, zyklenfreie Komponentenarchitektur der Solution \texttt{TB1-1.sln} und Anbindung an externe Systeme.}\label{fig:architektur_dreischicht}
+\end{figure}
+
+\subsubsection{Angewandte Entwurfsprinzipien (SOLID und Komposition statt Vererbung)}
+Bei der Konzeption der C\#-Klassenstruktur dienten die fünf \textbf{SOLID-Prinzipien} der objektorientierten Softwareentwicklung als Leitplanken. Um Überkonstruktion (\textit{Overengineering}) in einem überschaubaren Add-In zu vermeiden, wurden diese Prinzipien jedoch nicht dogmatisch, sondern zielgerichtet und pragmatisch angewendet (vgl.\ Tabelle~\ref{tab:solid_bewertung}).
+
+\begin{table}[H]
+    \centering
+    \renewcommand{\arraystretch}{1.25}
+    \setlength{\tabcolsep}{5pt}
+    \caption{Bewertung und konkrete Umsetzung der SOLID-Prinzipien im Add-In.}\label{tab:solid_bewertung}
+    \footnotesize
+    \begin{tabularx}{\textwidth}{@{}llX@{}}
+        \toprule
+        \textbf{Prinzip} & \textbf{Umsetzung} & \textbf{Konkrete Ausprägung und bewusste Abwägung im Code} \\
+        \midrule
+        \textbf{S}ingle Responsibility & Hoch & Klare Trennung nach Schichten sowie Spezialisierung in \texttt{MacroPipeline}, \texttt{MacroUndoManager}, \texttt{FactworkArticleService} und Hilfsklassen (\texttt{SelectionHelper}, \texttt{HeaderHelper}, \texttt{FormattingHelper}). \\
+        \textbf{O}pen-Closed & Weitgehend & Neue Werkzeuge implementieren \texttt{IMacro<TOptions>} und nutzen \texttt{MacroPipeline.Run(...)}, ohne bestehenden Infrastrukturcode zu ändern. Lediglich der Button im Ribbon-Designer wird ergänzt. \\
+        \textbf{L}iskov Substitution & Teilweise & Alle Werkzeuge teilen die Basis \texttt{IMacro} für einheitliche Metadaten. Da alle neun Werkzeuge jedoch zwingend Optionen benötigen, ist die parameterlose Methode \texttt{Execute(context)} nicht regulär ausführbar (5~Tools liefern \texttt{Failure}, 4~Tools werfen \texttt{NotSupportedException}). \\
+        \textbf{I}nterface Segregation & Teilweise & Schlankes Basis-Interface \texttt{IMacro} und erweiterndes \texttt{IMacro<in TOptions>}. Verzicht auf 1:1-Interfaces bei Hilfsklassen und Services nach dem YAGNI-Prinzip (\textit{You Aren't Gonna Need It}). \\
+        \textbf{D}ependency Inversion & Minimal & Abstrakte Übergabe über \texttt{Action<MacroExecutionContext>} in der Pipeline sowie über \texttt{IMacro<TOptions>} in \texttt{MacroViewModelBase}. Bewusster Verzicht auf einen Dependency-Injection-Container zugunsten deterministischer \texttt{using}-Blöcke für kurzlebige COM-Referenzen. \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\smallskip
+Ein zweites prägendes Architekturprinzip ist \textbf{Komposition statt Vererbung} (\textit{Composition over Inheritance}). Im vorherigen VBA- bzw.\ ersten C\#-Ansatz wurden Gemeinsamkeiten oft über starre Vererbungshierarchien abgebildet, wodurch auch Werkzeuge ohne Überschrifts- oder Bereichsoptionen unnötige Eigenschaften erbten. In der neuen Architektur werden wiederkehrende Konfigurationsaspekte stattdessen als eigenständige, kleine Baustein-Klassen definiert:
+\begin{itemize}
+    \item \texttt{RangeSelectionSettings} (Spaltenbuchstabe, \glqq nur markierte Zeilen\grqq{}, \glqq nur markierter Bereich\grqq{}),
+    \item \texttt{HeaderSettings} (Kopfzeile in Zeile~1 schreiben, neue Zeile einfügen),
+    \item \texttt{OutputTargetSettings} (Ziel: aktives Blatt, neues Blatt oder neue Arbeitsmappe).
+\end{itemize}
+Jede Optionsklasse (z.\,B.\ \texttt{SplitBmkStringOptions} oder \texttt{RemoveDoubleRowsOptions}) bindet per Komposition genau diejenigen Bausteine ein, die fachlich benötigt werden. Dieses Prinzip spiegelt sich exakt eins zu eins in der grafischen Oberfläche wider, wo ebenfalls sechs modulare WPF-Steuerelemente (\texttt{UserControls}) nach dem Baukastenprinzip kombiniert werden.
+
+% ============================================================================
+\subsection{Zentrale Ausführungsinfrastruktur (\texttt{Macros.Core} und \texttt{Macros.Utils})}\label{subsec:core_infra}
+
+\subsubsection{Einheitlicher Werkzeugvertrag und Ergebnismodell}
+Alle neun Werkzeuge des Add-Ins erfüllen denselben vertraglichen Rahmen in \texttt{Macros.Core}. Die Schnittstelle \texttt{IMacro} (vergleichbar mit einer rein abstrakten Basisklasse in C++ oder einer abstrakten Basisklasse \texttt{ABC} in Python) schreibt lediglich die Metadaten \texttt{Id}, \texttt{Name} und \texttt{Description} sowie eine parameterlose Ausführung vor. Für konfigurierbare Werkzeuge erweitert \texttt{IMacro<in TOptions>} diesen Vertrag um eine typsichere \texttt{Execute}-Methode mit stark typisiertem Optionsobjekt (vgl.\ Listing~\ref{lst:imacro}). Der Schlüsselwortzusatz \texttt{in} kennzeichnet dabei Kontravarianz bei generischen Schnittstellen, während der eigentliche Ausführungskontext im Objekt \texttt{MacroExecutionContext} übergeben wird.
+
+\begin{lstlisting}[caption={Einheitlicher Schnittstellenvertrag aller Werkzeuge in \texttt{Macros/Core/IMacro.cs}.}, label={lst:imacro}, emph={[2]IMacro, MacroExecutionContext, MacroResult}]
+public interface IMacro
+{
+    string Id { get; }          // Eindeutiger technischer Schluessel (u. a. fuer Settings)
+    string Name { get; }        // Anzeigename aus Resources.resx
+    string Description { get; } // Beschreibung fuer Info-Popup und Ribbon-SuperTip
+    MacroResult Execute(MacroExecutionContext context);
+}
+
+public interface IMacro<in TOptions> : IMacro
+{
+    MacroResult Execute(MacroExecutionContext context, TOptions options);
+}
+\end{lstlisting}
+
+\smallskip
+Zur Laufzeit kapselt \texttt{MacroExecutionContext} alle relevanten Referenzen auf Excel: die aktive \texttt{Application}, das \texttt{TargetWorkbook}, das ursprüngliche \texttt{SourceWorksheet}, das ggf.\ neu angelegte \texttt{TargetWorksheet} sowie den vom Benutzer vor Öffnen des Dialogs markierten Zellbereich (\texttt{SelectedRange}). Darüber hinaus besitzt der Kontext eine Liste \texttt{Warnings}, in die Werkzeuge über \texttt{AddWarning(...)} nicht-kritische Hinweise eintragen können.
+
+\smallskip
+Die Rückgabe erfolgt stets über ein unveränderliches \texttt{MacroResult}-Objekt. Es unterscheidet sauber zwischen einem \textbf{harten Abbruchfehler} (\texttt{MacroResult.Failure}, z.\,B.\ bei geschütztem Blatt oder fehlender FactWork-Schnittstelle) und einem \textbf{erfolgreichen Durchlauf mit optionalen Warnungen} (\texttt{MacroResult.Success}). Auf diese Weise bricht beispielsweise ein 500-zeiliger Artikelimport nicht wegen einer einzigen unbekannten Bestellnummer ab, sondern schließt regulär ab und meldet alle nicht gefundenen Einträge gebündelt am Ende.
+
+\subsubsection{Die zentrale Ausführungspipeline (\texttt{MacroPipeline})}
+Sämtliche Querschnittsaufgaben vor, während und nach der eigentlichen Tabellenbearbeitung sind in der statischen Klasse \texttt{MacroPipeline} gebündelt. Jedes Werkzeug ruft lediglich \texttt{MacroPipeline.Run(app, destination, ctx => \{ ... \})} auf und übergibt seine eigentliche Fachlogik als anonyme Funktion (\textit{Lambda-Delegate}, vergleichbar mit \texttt{std::function} in C++ oder einem Funktionsobjekt in Python). Dieses \textit{Execute-Around}-Muster garantiert einen identischen Lebenszyklus über alle Werkzeuge hinweg (vgl.\ Abbildung~\ref{fig:pipeline_flow} und Listing~\ref{lst:pipeline}):
+
+\begin{enumerate}
+    \item \textbf{Blattschutzprüfung:} Soll das aktive Blatt direkt verändert werden (Modus \texttt{CurrentSheet}) und ist dessen Inhalt geschützt (\texttt{ProtectContents}), bricht die Pipeline sofort mit einer klaren Meldung ab, ohne Änderungen vorzunehmen.
+    \item \textbf{Zustandssicherung:} Die gekapselte Hilfsklasse \texttt{ExcelStateGuard} liest die aktuellen Excel-Einstellungen für Bildschirmaktualisierung (\texttt{ScreenUpdating}), Rückfrage-Warnungen (\texttt{DisplayAlerts}) und Arbeitsblatt-Ereignisse (\texttt{EnableEvents}) aus und merkt sich die Ausgangswerte.
+    \item \textbf{Undo-Snapshot:} Bei direkter Bearbeitung des aktuellen Blatts (\texttt{CurrentSheet}) wird vorab über den \texttt{MacroUndoManager} eine versteckte Sicherungskopie des Ursprungsblatts angelegt.
+    \item \textbf{Ziel-Routing (\texttt{SetupDestination}):} Je nach Benutzervorgabe belässt die Pipeline das Ziel auf dem aktuellen Blatt (\texttt{CurrentSheet}), dupliziert das Quellblatt als neues Blatt direkt dahinter (\texttt{NewSheet}) oder kopiert es in eine komplett neue Arbeitsmappe (\texttt{NewWorkbook}).
+    \item \textbf{Optimierung und Ausführung:} Vor Aufruf des Werkzeug-Delegates schaltet \texttt{ApplyOptimizations()} Bildschirmneuzeichnung, Warnmeldungen und Excel-Events vorübergehend ab. Dies verhindert sichtbares Flackern und verhindert, dass Excel nach jeder geschriebenen Zeile den Bildschirm neu rendert.
+    \item \textbf{Fehlerisolierung und garantierte Wiederherstellung:} Im \texttt{catch}-Block wird jede unerwartete Ausnahme abgefangen und in ein \texttt{MacroResult.Failure} überführt. Im anschließenden \texttt{finally}-Block stellt \texttt{ExcelStateGuard.Restore()} die ursprünglichen Excel-Flags in umgekehrter Reihenfolge zwingend wieder her -- selbst im Fehlerfall bleibt Excel niemals in einem eingefrorenen Zustand zurück.
+    \item \textbf{Fokus-Korrektur bei neuer Arbeitsmappe:} Wird beim Ausführen im Modus \texttt{NewWorkbook} eine neue Excel-Arbeitsmappe erzeugt, während noch ein modaler WPF-Dialog über der ursprünglichen Excel-Mappe geöffnet ist, zieht Windows beim Schließen des Dialogs den Eingabefokus standardmäßig zurück auf das Besitzerfenster (Quellmappe). \texttt{ActivateTargetWindow} umgeht dieses Windows-Verhalten pragmatisch über einen \SI{50}{\milli\second}-Timer, der nach dem Schließen des Dialogs die neue Mappe aktiviert und deren Fenster-Handle per Win32-API (\texttt{SetForegroundWindow}) gezielt in den Vordergrund holt.
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        node distance=0.45cm and 0.9cm,
+        stepbox/.style={draw=black!65, rounded corners=3pt, minimum width=5.6cm, minimum height=0.62cm, align=center, font=\footnotesize, fill=white},
+        guardbox/.style={stepbox, fill=orange!8, draw=orange!60!black},
+        corebox/.style={stepbox, fill=teal!8, draw=teal!55!black},
+        dec/.style={diamond, aspect=2.6, draw=black!65, fill=yellow!10, align=center, font=\scriptsize, inner sep=1pt},
+        errbox/.style={draw=red!60!black, fill=red!7, rounded corners=3pt, minimum width=3.4cm, minimum height=0.62cm, align=center, font=\scriptsize},
+        arr/.style={-{Stealth[length=2.2mm]}, thick}
+    ]
+        \node[stepbox, fill=blue!7, draw=blue!55!black] (start) {\textbf{Start:} \texttt{MacroPipeline.Run(app, destination, action)}};
+        \node[dec, below=of start] (prot) {Blattschutz aktiv \&\\ \texttt{CurrentSheet}?};
+        \node[errbox, right=1.1cm of prot] (fail1) {Abbruch:\\ \texttt{MacroResult.Failure}};
+
+        \node[guardbox, below=of prot] (cap) {\texttt{ExcelStateGuard.Capture(app)}\\(\texttt{ScreenUpdating}, \texttt{DisplayAlerts}, \texttt{EnableEvents})};
+        \node[stepbox, below=of cap] (undo) {Bei \texttt{CurrentSheet}: \texttt{MacroUndoManager.CreateSnapshot(...)}};
+        \node[stepbox, below=of undo] (dest) {\texttt{SetupDestination}: \texttt{CurrentSheet} / \texttt{NewSheet} / \texttt{NewWorkbook}};
+        \node[guardbox, below=of dest] (opt) {\texttt{ApplyOptimizations()}: UI-Updates \& Events deaktivieren};
+        \node[corebox, below=of opt] (act) {\textbf{Werkzeug-Kernlogik ausführen:} \texttt{action(context)}};
+
+        \node[errbox, right=1.1cm of act] (catch) {\texttt{catch (Exception)}\\ \texttt{MacroResult.Failure}};
+
+        \node[guardbox, below=of act] (fin) {\texttt{finally:} \texttt{ExcelStateGuard.Restore()} \& \texttt{ActivateTargetWindow}};
+        \node[stepbox, fill=green!8, draw=green!50!black, below=of fin] (ret) {Rückgabe: \texttt{MacroResult.Success(warnings)}};
+
+        \draw[arr] (start) -- (prot);
+        \draw[arr] (prot) -- node[above, font=\scriptsize] {Ja} (fail1);
+        \draw[arr] (prot) -- node[right, font=\scriptsize] {Nein} (cap);
+        \draw[arr] (cap) -- (undo);
+        \draw[arr] (undo) -- (dest);
+        \draw[arr] (dest) -- (opt);
+        \draw[arr] (opt) -- (act);
+        \draw[arr] (act) -- node[above, font=\scriptsize] {Fehler} (catch);
+        \draw[arr] (act) -- (fin);
+        \draw[arr] (catch) |- (fin);
+        \draw[arr] (fin) -- (ret);
+    \end{tikzpicture}
+    \caption{Kontrollfluss innerhalb der zentralen Ausführungspipeline \texttt{MacroPipeline.Run}.}\label{fig:pipeline_flow}
+\end{figure}
+
+\begin{lstlisting}[caption={Zentrale Ausführungssteuerung mit \texttt{ExcelStateGuard} in \texttt{Macros/Core/MacroPipeline.cs}.}, label={lst:pipeline}, emph={[2]ExcelStateGuard, MacroUndoManager, ExecutionDestination, MacroExecutionContext, MacroResult}]
+public static MacroResult Run(
+    Excel.Application app, ExecutionDestination destination, Action<MacroExecutionContext> action)
+{
+    if (app == null) return MacroResult.Failure("Keine aktive Excel-Instanz uebergeben.");
+    if (action == null) throw new ArgumentNullException(nameof(action));
+
+    var context = new MacroExecutionContext(app);
+    if (context.SourceWorksheet != null &&
+        context.SourceWorksheet.ProtectContents &&
+        destination == ExecutionDestination.CurrentSheet)
+    {
+        return MacroResult.Failure("Das aktive Arbeitsblatt ist geschuetzt.");
+    }
+
+    var originalState = ExcelStateGuard.Capture(app);
+    try
+    {
+        if (destination == ExecutionDestination.CurrentSheet && context.SourceWorksheet != null)
+            MacroUndoManager.CreateSnapshot(context.SourceWorksheet);
+
+        SetupDestination(context, destination);
+        originalState.ApplyOptimizations();
+        action(context);
+
+        return MacroResult.Success(warnings: context.Warnings);
+    }
+    catch (Exception ex)
+    {
+        return MacroResult.Failure($"Unerwarteter Fehler bei der Ausfuehrung: {ex.Message}", ex);
+    }
+    finally
+    {
+        originalState.Restore();
+        ActivateTargetWindow(context, destination);
+    }
+}
+\end{lstlisting}
+
+\subsubsection{Eigener Rückgängig-Mechanismus (\texttt{MacroUndoManager})}
+Da Excel seinen internen Rückgängig-Verlauf bei jeder COM-basierten Zelländerung automatisch verwirft, wurde mit \texttt{MacroUndoManager} eine eigene einstufige Snapshot-Sicherung für \texttt{CurrentSheet}-Ausführungen implementiert. Vor der Bearbeitung kopiert \texttt{CreateSnapshot} das gesamte Quellblatt inklusive sämtlicher Werte, Formeln und Formatierungen direkt hinter das aktive Blatt, vergibt einen auf 25~Zeichen gekürzten eindeutigen Namen nach dem Schema \texttt{\_bkp\_<GUID>} (um Excels 31-Zeichen-Grenze für Blattnamen sicher einzuhalten) und versetzt das Sicherungsblatt in den Zustand \texttt{xlSheetVeryHidden}. In diesem Modus bleibt das Blatt für den Benutzer auch im normalen Dialog \glqq Einblenden\grqq{} unsichtbar.
+
+\smallskip
+Über das Ereignis \texttt{StateChanged} benachrichtigt der Manager das Menüband, wodurch sich die Schaltfläche \glqq Rückgängig machen\grqq{} dynamisch aktiviert. Betätigt der Konstrukteur diese Schaltfläche, blendet \texttt{RestoreLast} das Sicherungsblatt wieder ein, löscht das veränderte Arbeitsblatt und benennt die Sicherungskopie auf den ursprünglichen Blattnamen zurück (vgl.\ Listing~\ref{lst:undo}). Um sicherzustellen, dass keine versteckten Backup-Blätter dauerhaft in Projektmappen verbleiben, registriert sich \texttt{ThisAddIn} beim Start von Excel auf die Ereignisse \texttt{WorkbookBeforeSave} und \texttt{WorkbookBeforeClose} und entfernt über \texttt{PurgeBackups(wb)} alle Arbeitsblätter mit dem Präfix \texttt{\_bkp\_}.
+
+\begin{lstlisting}[caption={Erstellen einer versteckten Blattsicherung in \texttt{Macros/Core/MacroUndoManager.cs}.}, label={lst:undo}]
+_originalSheetName = sourceWs.Name;
+_backupSheetName = ("_bkp_" + Guid.NewGuid().ToString("N")).Substring(0, 25);
+
+Excel.Worksheet backupWs = null;
+try
+{
+    sourceWs.Copy(After: sourceWs);
+    backupWs = (Excel.Worksheet)sourceWs.Next;
+    backupWs.Name = _backupSheetName;
+    backupWs.Visible = Excel.XlSheetVisibility.xlSheetVeryHidden;
+
+    sourceWs.Activate();
+    StateChanged?.Invoke();
+}
+finally
+{
+    if (backupWs != null) Marshal.ReleaseComObject(backupWs);
+}
+\end{lstlisting}
+
+\subsubsection{Wiederverwendbare Hilfskomponenten (\texttt{Macros.Utils} und \texttt{RangeBounds})}
+Um doppelte Berechnungslogik in den neun Werkzeugen zu vermeiden, bündelt der Namensraum \texttt{Macros.Utils} vier spezialisierte Hilfsklassen sowie den unveränderlichen Werttyp \texttt{RangeBounds}:
+\begin{itemize}
+    \item \textbf{\texttt{RangeBounds} (\texttt{readonly struct}):} Repräsentiert einen auszuwertenden Bereich aus \texttt{StartRow}, \texttt{EndRow} und \texttt{InputColumnIndex}. Als unveränderlicher Werttyp liefert er Methoden wie \texttt{ShiftRows(delta)} oder \texttt{ShiftStartRow(delta)}, die bei Zeilenverschiebungen (etwa durch eine eingefügte Kopfzeile) jeweils eine neue Instanz zurückgeben, statt bestehende Zustände unbemerkt zu verändern.
+    \item \textbf{\texttt{SelectionHelper}:} Berechnet \texttt{RangeBounds} einheitlich für die drei Auswahlmodi \glqq Nur markierter Bereich\grqq{} (\texttt{OnlySelection}), \glqq Nur markierte Zeilen in definierter Spalte\grqq{} (\texttt{OnlySelectedRows}) sowie \glqq Gesamte Spalte\grqq{}. Im Vollspaltenmodus springt \texttt{GetLastRowInColumn} von der untersten Excel-Zeile (\num{1048576}) mittels \texttt{End[xlUp]} nach oben und prüft den Spezialfall, ob Zeile~1 ebenfalls leer ist.
+    \item \textbf{\texttt{HeaderHelper}:} Schreibt Überschriften formatiert in Zeile~1 (Textformat \texttt{"@"}, zentriert, Fettdruck, hellgelber Hintergrund \texttt{0xE0FFFF}), fügt auf Wunsch vorab eine neue erste Zeile ein (\texttt{xlShiftDown}), fixiert die oberste Zeile über \texttt{FreezeTopRow} (\texttt{SplitRow = 1}, \texttt{FreezePanes = true}) und berechnet die verschobenen Datenzeilen-Grenzen sauber neu.
+    \item \textbf{\texttt{LetterColumnToIndex} und \texttt{FormattingHelper}:} Ersterer übernimmt die bijektive Basis-26-Umrechnung ohne Null zwischen Excel-Spaltenbuchstaben und 1-basierten Indizes (\texttt{A} $\leftrightarrow 1$ bis \texttt{XFD} $\leftrightarrow \num{16384}$); Letzterer passt Spaltenbreiten automatisiert über \texttt{AutoFit()} an und gibt alle Spalten-COM-Objekte sofort wieder frei.
+\end{itemize}
+
+% ============================================================================
+\subsection{Gekapselte ERP-Anbindung an FactWork (\texttt{Macros.Services})}\label{subsec:factwork_services}
+
+\subsubsection{COM-Schnittstelle und POET-Objektdatenbank}
+Die Anbindung an das ERP-System \textit{FactWork} erfolgt über die lokal referenzierten Bibliotheken \texttt{Factwork\_VB.dll} (COM-Typbibliothek mit eingebetteten Interop-Typen) und \texttt{FwInterop.dll} (verwaltete Schnittstellenstrukturen). Den Einstiegspunkt bildet die COM-Klasse \texttt{Factwork\_VB\_DataExchange}, über die das Artikel-Interface \texttt{IFactwork\_VB\_Artikel} bezogen wird. Da FactWork intern auf der objektorientierten Datenbank \textit{POET} aufbaut, liefert das Artikel-Interface spät gebundene COM-Objekte zurück, die in C\# mit dem Schlüsselwort \texttt{dynamic} angesprochen werden -- konzeptionell vergleichbar mit dem dynamischen \textit{Duck Typing} in Python, bei dem Methodenaufrufe wie \texttt{GetValue("Herstellernummer")} oder \texttt{GetSet("Lieferanten")} erst zur Laufzeit aufgelöst werden. Reichen die Standardmethoden nicht aus, ermöglicht das Handle \texttt{GetDatabase()} zudem direkte OQL-Abfragen (\textit{Object Query Language}) auf POET-Klassen wie \texttt{PtArtikelExtent} oder \texttt{PtEKInfoExtent}.
+
+\subsubsection{Zweistufige Artikelauflösung, Caching und Bedarfsabruf (\texttt{FactworkArticleService})}
+Um die Anzahl langsamer COM- und Datenbankaufrufe bei Stücklisten mit wiederkehrenden Bauteilen drastisch zu reduzieren, kapselt \texttt{FactworkArticleService} die gesamte Kommunikation hinter einer klaren Fassade (\texttt{TryGetArticleValues(...)}) und implementiert einen \textbf{zweistufigen Zwischenspeicher} sowie bedarfsgesteuertes Nachladen (\textit{Lazy Loading}, vgl.\ Abbildung~\ref{fig:factwork_caching}):
+
+\begin{enumerate}
+    \item \textbf{Stufe~1 -- Artikel-ID-Auflösung (\texttt{\_articleIdCache}):}
+          Wird eine FactWork-Artikelnummer direkt übergeben, entfällt die Suche. Handelt es sich hingegen um eine Lieferanten-Bestellnummer oder eine Hersteller-Typnummer, prüft der Dienst zunächst das Dictionary \texttt{\_articleIdCache} (Groß-/Kleinschreibung ignorierend). Bei einem Cache-Miss fragt er zunächst \texttt{GetArtikelAusBestellNummer} ab; liefert diese keinen Treffer, folgt als Fallback eine OQL-Abfrage auf \texttt{PtArtikelExtent} über das Feld \texttt{Herstellernummer}. Auch fehlgeschlagene Suchen werden als leerer String (\texttt{string.Empty}) zwischengespeichert (\textbf{Negativ-Caching}), damit eine nicht gepflegte Artikelnummer in einer 500-Zeilen-Liste genau einmal statt hundertfach erfolglos in der Datenbank gesucht wird.
+
+    \item \textbf{Stufe~2 -- Stammdaten-Cache und Mengenentkopplung (\texttt{\_articleDataCache}):}
+          Über den zusammengesetzten Schlüssel \texttt{\textquotedbl ArtikelID|Sprache\textquotedbl} speichert der Dienst alle gelesenen Stammdaten im RAM. Dabei werden nur die tatsächlich vom Benutzer angeforderten Attribute extrahiert:
+          \begin{itemize}
+              \item Das primäre Lieferanten-COM-Objekt (\texttt{Lieferanten}-Set) wird über eine verzögerte Hilfsfunktion (\textit{Lazy Closure}) erst dann geladen, wenn mindestens ein lieferantenabhängiges Feld (z.\,B.\ Einkaufspreis, Rabatt, Lieferantenname) ausgewählt wurde.
+              \item Fremdsprachige Artikelbezeichnungen werden nur bei nicht-deutscher Sprachwahl über das COM-Set \texttt{Sprachen} geladen und am Zeilenumbruch auf \texttt{Bezeichnung 1} und \texttt{Bezeichnung 2} aufgeteilt.
+              \item Jahres-Einkaufsmengen (aktuelles Jahr und Vorjahr) werden nur bei Bedarf per OQL über \texttt{PtEKInfoExtent} summiert.
+          \end{itemize}
+          Besonders wichtig ist die Entkopplung von Stückpreis und Menge: Im Cache wird ausschließlich der reine Einzelpreis hinterlegt. Erst in \texttt{BuildResultsForAmount} werden die Felder \texttt{EK-Preis x ME} und \texttt{VK-Preis x ME} zeilenweise mit der jeweiligen Stückzahl multipliziert. Dadurch bleibt derselbe Cache-Eintrag gültig, selbst wenn ein Bauteil (z.\,B.\ eine Reihenklemme) mehrfach mit unterschiedlichen Mengenangaben in derselben Stückliste vorkommt.
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        node distance=0.6cm and 1.0cm,
+        box/.style={draw=black!65, rounded corners=3pt, minimum height=0.72cm, align=center, font=\footnotesize, fill=white},
+        cache/.style={box, fill=teal!8, draw=teal!55!black, minimum width=4.3cm},
+        combox/.style={box, fill=orange!8, draw=orange!60!black, minimum width=4.3cm},
+        dec/.style={diamond, aspect=2.5, draw=black!65, fill=yellow!10, align=center, font=\scriptsize, inner sep=1pt},
+        arr/.style={-{Stealth[length=2.2mm]}, thick}
+    ]
+        \node[box, fill=blue!7, draw=blue!55!black, minimum width=4.6cm] (in) {Eingang: \texttt{inputNumber}, Sprache, Menge, \texttt{paramSet}};
+        \node[dec, below=0.55cm of in] (isid) {Ist Eingabe\\FW-Nummer?};
+
+        \node[cache, below left=0.55cm and 1.2cm of isid] (idcache) {\textbf{Cache 1:} \texttt{\_articleIdCache}\\(inkl.\ Negativ-Caching)};
+        \node[combox, below=0.55cm of idcache] (idlookup) {1) \texttt{GetArtikelAusBestellNummer}\\2) Fallback: POET-OQL (\texttt{Herstellernummer})};
+
+        \node[cache, below=3.1cm of isid] (datacache) {\textbf{Cache 2:} \texttt{\_articleDataCache}\\Schlüssel: \texttt{\textquotedbl ArtikelID|Sprache\textquotedbl}};
+        \node[combox, right=1.2cm of datacache] (comfetch) {\textbf{COM-Abruf (Lazy Loading):}\\Artikel, Lieferant, POET-Merkmale,\\Sprachen-Set, \texttt{PtEKInfo}-OQL};
+
+        \node[box, fill=green!8, draw=green!50!black, below=0.65cm of datacache, minimum width=4.6cm] (build) {\texttt{BuildResultsForAmount}\\Einzelpreise $\times$ Zeilenmenge \texttt{amount}};
+
+        \draw[arr] (in) -- (isid);
+        \draw[arr] (isid) -| node[above left, font=\scriptsize] {Nein} (idcache);
+        \draw[arr] (isid) -- node[right, font=\scriptsize] {Ja} (datacache);
+        \draw[arr] (idcache) -- node[right, font=\scriptsize] {Miss} (idlookup);
+        \draw[arr] (idlookup.south) |- ([yshift=0.35cm]datacache.north west) -| ([xshift=-1.1cm]datacache.north);
+        \draw[arr] (idcache.east) -| ([xshift=-0.55cm]datacache.north) node[pos=0.2, above, font=\scriptsize] {Hit};
+        \draw[arr] (datacache) -- node[above, font=\scriptsize] {Miss} (comfetch);
+        \draw[arr] (comfetch.south) |- (build.east);
+        \draw[arr] (datacache) -- node[right, font=\scriptsize] {Hit / Geladen} (build);
+    \end{tikzpicture}
+    \caption{Zweistufiges Caching, Fallback-Auflösung und Mengenentkopplung im \texttt{FactworkArticleService}.}\label{fig:factwork_caching}
+\end{figure}
+
+\subsubsection{Generierung von FactWork-Deep-Links (\texttt{FactworkLinkService})}
+Für die direkte Verknüpfung von Excel-Zellen mit der Artikelmaske in FactWork kapselt \texttt{FactworkLinkService} den Aufbau unternehmensinterner Deep-Links. Nach Auflösung der Artikelnummer liest der Dienst die eindeutige interne Objektkennung \texttt{GetStringID()} sowie die letzten beiden Zeichen des logischen Datenbanknamens (\texttt{GetDatabase().GetLogicalName()}) aus und setzt daraus eine URI nach dem Schema
+\[
+\texttt{factwork://OpenView?ID=139\&REFID=<UrlEncode(StringID)>\&BASE=<DB>}
+\]
+zusammen. Eine eigene \texttt{UrlEncode}-Hilfsmethode kodiert dabei sämtliche nicht-alphanumerischen Zeichen hexadezimal (\texttt{\%XX}), sodass auch Sonderzeichen innerhalb interner POET-Kennungen gültige Excel-Hyperlinks ergeben.
+
+% ============================================================================
+\subsection{Modulare Oberfläche und Einstellungs-Persistenz (\texttt{TB1Dialogs} \& \texttt{AddInTB1})}\label{subsec:ui_und_persistenz}
+
+\subsubsection{Integration in das Excel-Menüband (\texttt{Ribbon1})}
+Das Add-In registriert im Excel-Menüband den Reiter \textbf{\texttt{F.EE TB1-Tool}} mit den drei Funktionsgruppen \textit{Allgemein} (Rückgängig-Schaltfläche), \textit{Allgemeine Funktionen} (acht Datenbearbeitungs- und FactWork-Werkzeuge) sowie \textit{Allgemein Info} (Kabel- und Verschraubungszuordnung). Sämtliche Beschriftungen und ausführlichen Kurzinfos (\textit{SuperTips}) bezieht \texttt{Ribbon1\_Load} zentral aus der Ressourcendatei \texttt{Macros/Properties/Resources.resx}. Dadurch stimmen Menüband-Texte, Fenstertitel und Hilfe-Popups an jeder Stelle exakt überein. Der Klick-Handler jedes Werkzeugs instanziiert lediglich das jeweilige ViewModel sowie das zugehörige WPF-Fenster und öffnet dieses modal und zentriert über Excel.
+
+\begin{figure}[H]
+    \centering
+    \begin{mdframed}[style=exercise]
+        \textbf{Platzhalter für eigenen Screenshot:} Ansicht des geöffneten Excel-Menübands mit aktivem Reiter \texttt{F.EE TB1-Tool} und den drei Funktionsgruppen (\textit{Allgemein}, \textit{Allgemeine Funktionen}, \textit{Allgemein Info}), idealerweise mit aktiviertem \glqq Rückgängig machen\grqq{}-Button nach einem Makro-Lauf.
+    \end{mdframed}
+    \caption{Integration der Werkzeug-Schaltflächen im Excel-Menüband \texttt{F.EE TB1-Tool}.}\label{fig:ribbon_placeholder}
+\end{figure}
+
+\subsubsection{Generische Dialogsteuerung (\texttt{MacroViewModelBase<TTool, TOptions>})}
+Um zu verhindern, dass jedes der neun Dialogfenster eigene Ablauf-, Fehler- und Speicherlogik dupliziert, wurde die generische Basisklasse \texttt{MacroViewModelBase<TTool, TOptions>} (mit den Typparametern für Werkzeugklasse und Optionsmodell) entworfen. Über den Mechanismus der generischen Typparameter (ähnlich zu C++-Templates) steuert diese eine Basisklasse den kompletten Lebenszyklus sämtlicher Dialoge (vgl.\ Listing~\ref{lst:vmbase}):
+\begin{enumerate}
+    \item Beim Öffnen lädt der Konstruktor die zuletzt verwendeten Optionen des jeweiligen Werkzeugs aus dem \texttt{DialogSettingsStore}.
+    \item Über die überschreibbare Methode \texttt{CanExecute()} prüfen abgeleitete ViewModels laufend die Gültigkeit der Eingaben (z.\,B.\ ob mindestens ein Trennzeichen oder ein zu importierendes Feld gewählt wurde) und sperren bei ungültiger Eingabe automatisch den \glqq Ausführen\grqq{}-Button über WPFs \texttt{RelayCommand}.
+    \item Nach Bestätigung durch den Benutzer wird das Werkzeug mit einem frischen \texttt{MacroExecutionContext} ausgeführt. Schlägt die Ausführung fehl (\texttt{!result.IsSuccess}), erscheint eine Fehlermeldung, \textbf{das Dialogfenster bleibt jedoch geöffnet}, sodass der Anwender seine Parameter direkt korrigieren kann.
+    \item Bei Erfolg werden die aktuellen Optionen gespeichert, bis zu zehn gesammelte Warnungen gebündelt angezeigt und das Fenster über das Ereignis \texttt{RequestClose} geschlossen (sofern das Kontrollkästchen \glqq Dialog nach Ausführung schließen\grqq{} aktiv ist).
+\end{enumerate}
+
+Dank dieser Basisklasse umfassen acht der neun konkreten ViewModels nur zwischen 14 und 31 Zeilen Quellcode; der Code-Behind der XAML-Fenster beschränkt sich überall auf das Setzen des \texttt{DataContext}, das Abonnieren von \texttt{RequestClose} sowie die Kopplung an das Win32-Hauptfenster von Excel über \texttt{WindowInteropHelper(this) \{ Owner = new IntPtr(excelApp.Hwnd) \}}, damit der Dialog nicht hinter Excel verschwinden kann.
+
+\begin{lstlisting}[caption={Zentraler Ausführungs- und Fehlerbehandlungsablauf in \texttt{MacroViewModelBase.cs}.}, label={lst:vmbase}, emph={[2]MacroExecutionContext, MacroResult, DialogSettingsStore}]
+private void ExecuteMacro()
+{
+    var context = new MacroExecutionContext(_excelApp);
+    var currentOptions = Options;
+
+    MacroResult result = Tool.Execute(context, currentOptions);
+
+    if (!result.IsSuccess)
+    {
+        // Harter Fehler: Dialog bleibt offen, Fehlermeldung wird gezeigt
+        MessageBox.Show(result.Message, "Fehler bei Makroausfuehrung",
+                        MessageBoxButton.OK, MessageBoxImage.Error);
+        return;
+    }
+
+    DialogSettingsStore.Save(Tool.Id, currentOptions);
+
+    if (result.Warnings.Count > 0)
+    {
+        string warningDetails = string.Join("\n* ", result.Warnings.Take(10));
+        if (result.Warnings.Count > 10)
+            warningDetails += $"\n... und {result.Warnings.Count - 10} weitere.";
+
+        MessageBox.Show($"Der Vorgang wurde mit Warnungen abgeschlossen:\n\n* {warningDetails}",
+                        "Hinweis", MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
+    if (OkClose) Close();
+}
+\end{lstlisting}
+
+\subsubsection{Baukastensystem wiederverwendbarer WPF-Steuerelemente (\texttt{UserControls})}
+Analog zur Komposition der Optionsmodelle wurden sechs wiederkehrende UI-Bereiche in \texttt{TB1Dialogs/Controls/} als eigenständige, per Zwei-Wege-\texttt{DependencyProperty} anbindbare \texttt{UserControls} umgesetzt:
+\begin{itemize}
+    \item \textbf{\texttt{Header}:} Zeigt den Werkzeugtitel sowie ein interaktives Info-Symbol (\tikz[baseline=(char.base)]{\node[shape=circle,draw=blue!70!black,text=blue!70!black,inner sep=1pt,font=\scriptsize\sffamily\bfseries] (char) {i};}), das beim Anklicken ein erklärendes Info-Popup aus \texttt{Description} öffnet.
+    \item \textbf{\texttt{SourcePicker}:} Kombiniert eine Spaltenwahl (Schaltflächen $\blacktriangleleft$\,/\,$\blacktriangleright$ und Textfeld, begrenzt auf \texttt{A}--\texttt{XFD}) mit den beiden sich über \texttt{InverseBooleanConverter} gegenseitig ausschließenden Optionen \glqq Nur markierten Bereich bearbeiten\grqq{} und \glqq Nur markierte Zeilen bearbeiten\grqq{}.
+    \item \textbf{\texttt{LetterColumnPicker}:} Kompaktes Eingabefeld mit Schrittschaltflächen sowie Dual-Modus (\texttt{IsColumn}): Im Spaltenmodus werden nur Buchstaben (\texttt{A}--\texttt{XFD}, automatisch großgeschrieben), im Zeilenmodus ausschließlich Ziffern (\num{1}--\num{1048576}) akzeptiert und Werte beim Umschalten automatisch normalisiert.
+    \item \textbf{\texttt{HeaderPicker}:} Steuert \texttt{AddHeader} und \texttt{HeaderNewLine}; ein \texttt{PropertyChangedCallback} setzt \texttt{HeaderNewLine} automatisch zurück, sobald die Kopfzeilen-Option deaktiviert wird.
+    \item \textbf{\texttt{DestinationPicker}:} Bietet die drei Zieloptionen \textit{Aktives Blatt}, \textit{Neues Blatt} und \textit{Neue Mappe} über einen \texttt{EnumBooleanConverter} an.
+    \item \textbf{\texttt{DialogActionBar}:} Einheitliche Abschlussleiste mit der CheckBox \glqq Dialog nach Ausführung schließen\grqq{}, dem Standard-Button \textit{Ausführen} (Enter-Taste) und \textit{Abbrechen} (Esc-Taste).
+\end{itemize}
+
+Abbildung~\ref{fig:dialog_screenshot} zeigt anhand des umfangreichsten Dialogs (\textit{Factwork Artikel-Daten eintragen}), wie sich alle diese Bausteine zu einer konsistenten, übersichtlichen Benutzeroberfläche zusammenfügen.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.52\textwidth]{figures/excel/FactworkDataImportExecuteWindow.png}
+    \caption{Aufbau des WPF-Dialogs \textit{Factwork Artikel-Daten eintragen} aus modularen \texttt{UserControls} (\texttt{Header}, \texttt{SourcePicker}, \texttt{HeaderPicker}, dynamisches Mapping-Raster, \texttt{DestinationPicker} und \texttt{DialogActionBar}).}\label{fig:dialog_screenshot}
+\end{figure}
+
+\subsubsection{Persistenz der Benutzereinstellungen (\texttt{DialogSettingsStore})}
+Damit Konstrukteure wiederkehrende Spaltenzuordnungen, Trennzeichen oder Zielvorgaben nicht bei jedem Aufruf neu eingeben müssen, serialisiert \texttt{DialogSettingsStore} (via \texttt{Newtonsoft.Json}) nach jeder erfolgreichen Ausführung das Optionsobjekt unter der eindeutigen \texttt{Tool.Id} in ein JSON-Wörterbuch innerhalb der lokalen Benutzerkonfiguration (\texttt{Properties.Settings.Default.DialogSettingsJson}).
+
+\smallskip
+Ein subtiles technisches Detail betrifft Optionsklassen, deren Konstruktoren Standardlisten vorbelegen -- etwa die 21 voreingestellten Feldzuordnungen in \texttt{FactworkDataImportOptions} oder die fünf Standard-Trennzeichen in \texttt{DelimiterSettings}. Bei der Standard-Deserialisierung würde der JSON-Parser geladene Elemente an die bereits vorbelegte Liste anhängen und diese dadurch verdoppeln. Durch die explizite Konfiguration \texttt{ObjectCreationHandling = ObjectCreationHandling.Replace} werden vorbelegte Listen beim Laden sauber ersetzt. Zusätzlich liefern \texttt{FactworkPropertyNames.All} und \texttt{FactworkLanguages.All} alle verfügbaren Konstanten automatisch per Reflection als \textit{Single Source of Truth} an die Auswahlboxen der Oberfläche.
+
+% ============================================================================
+\subsection{Detaillierte Umsetzung der neun Makro-Werkzeuge (\texttt{Macros.Tools})}\label{subsec:einzel_tools}
+
+Tabelle~\ref{tab:tools_uebersicht} fasst alle neun auf Basis der neuen Infrastruktur umgesetzten Werkzeuge im Überblick zusammen. In den folgenden Unterabschnitten werden Funktionsweise, Algorithmik und Besonderheiten jedes einzelnen Werkzeugs detailliert erläutert.
+
+\begin{table}[H]
+    \centering
+    \renewcommand{\arraystretch}{1.25}
+    \setlength{\tabcolsep}{5pt}
+    \caption{Übersicht aller neun Makro-Werkzeuge in \texttt{Macros/Tools/}.}\label{tab:tools_uebersicht}
+    \footnotesize
+    \begin{tabularx}{\textwidth}{@{}llXl@{}}
+        \toprule
+        \textbf{Werkzeugklasse} & \textbf{Ribbon-Funktion} & \textbf{Fachliche Hauptaufgabe} & \textbf{I/O-Strategie} \\
+        \midrule
+        \texttt{FactworkDataImportTool} & FactWork Artikeldaten & Importiert bis zu 21 ERP-Stammdaten inkl. Sprache \& Menge & Bulk \texttt{object[,]} \\
+        \texttt{FactworkHyperlinkTool} & FactWork Artikel-Links & Erzeugt \texttt{factwork://}-Deep-Links auf Artikel & Zellweise (COM) \\
+        \texttt{SplitBmkStringTool} & BMK/String aufteilen & Zerlegt BMK nach bis zu 5 Trennzeichen in Spalten & Bulk \texttt{object[,]} \\
+        \texttt{SxWReferenceTool} & SxW-Verweis & Mappenübergreifender Spalten-/Zeilenabgleich ($\mathcal{O}(N+M)$) & Bulk \texttt{object[,]} \\
+        \texttt{RemoveDoubleRowsTool} & Doppelte Zeilen löschen & Entfernt Duplikate, zählt \& summiert optional Mengen & Zellweise + Row-Delete \\
+        \texttt{MarkDoubleRowsTool} & Doppelte Zeilen markieren & Gruppiert Duplikate räumlich \& färbt abwechselnd & Zellweise + Cut/Insert \\
+        \texttt{RemoveEmptyRowsTool} & Leere Zeilen löschen & Löscht komplett leere Zeilen von unten nach oben & Zeilenweise (\texttt{CountA}) \\
+        \texttt{RemoveHyperlinksTool} & Hyperlinks entfernen & Entfernt Links \& Link-Optik bei Erhalt der Zellinhalte & Bulk-Range \\
+        \texttt{CableGlandAssignmentTool} & Kabel $\leftrightarrow$ Verschraubung & Kopiert zentrale Zuordnungsliste aus Netzlaufwerk-Vorlage & Blatt-Kopie \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+% --- Tool 1 ---
+\subsubsection{FactWork Artikel-Daten eintragen (\texttt{FactworkDataImportTool})}\label{subsubsec:tool_fw_import}
+Dieses Werkzeug automatisiert die bislang manuelle Recherche kaufmännischer und technischer Artikelstammdaten für exportierte Stücklisten. Ausgehend von einer Quellspalte mit FactWork-Artikelnummern oder Lieferanten-/Hersteller-Bestellnummern überträgt es bis zu 21 konfigurierbare Attribute (darunter Bezeichnungen in Deutsch oder Englisch, Einkaufs- und Verkaufspreise, Rabatt, Lieferant, Lager- und freien Bestand, Verpackungseinheit, Verlustleistung, Einkaufsmengen des aktuellen und vorherigen Jahres sowie UL-Zertifizierung) in frei zuweisbare Zielspalten. Optional kann zusätzlich eine Mengenspalte angegeben werden, um die summierten Einkaufs- und Verkaufspreise (\texttt{EK-Preis x ME}, \texttt{VK-Preis x ME}) direkt zu berechnen.
+
+\smallskip
+Technisch liest das Werkzeug zunächst sowohl die Eingabeschlüssel als auch ggf.\ die Mengen als zusammenhängenden Datenblock (\texttt{Value2}) ein und fängt dabei den Excel-Spezialfall einzeiliger Bereiche ab (bei genau einer Zelle liefert Excel über COM kein 2D-Array, sondern einen einzelnen Skalar). Für jede aktive Zielspalte wird im Arbeitsspeicher ein eigener Ausgabepuffer \texttt{object[rowCount, 1]} angelegt und über den \texttt{FactworkArticleService} befüllt. Nicht auflösbare Artikelnummern werden über ein \texttt{HashSet} dedupliziert als Warnung protokolliert, ohne den Import abzubrechen.
+
+\smallskip
+Besondere Sorgfalt erfordert die \textbf{Reihenfolge der Zellformatierung} beim Zurückschreiben (vgl.\ Listing~\ref{lst:fw_write}): Bei Text-Identifikatoren wie Artikel-, Bestell- oder Herstellernummern muss das Excel-Zahlenformat zwingend \textit{vor} dem Schreiben von \texttt{Value2} auf Text (\texttt{\textquotedbl @\textquotedbl}) gesetzt werden; andernfalls würde Excel führende Nullen (z.\,B.\ \texttt{\textquotedbl 001234\textquotedbl}) automatisch als Dezimalzahl kürzen. Numerische Felder hingegen werden erst \textit{nach} dem Blocktransfer mit invarianten Excel-Formatcodes versehen -- so erhält etwa der Rabattsatz das Format \texttt{0.\#\#\textquotedbl\ \%\textquotedbl}, da FactWork Prozentwerte als Zahl (z.\,B.\ \num{35.5} statt \num{0.355}) liefert und das angehängte Literal verhindert, dass Excel den Wert um den Faktor 100 hochskaliert. Abbildung~\ref{fig:fw_excel_result} zeigt eine auf diese Weise erzeugte Ausgabetabelle inklusive automatisch eingefügter, fixierter Kopfzeile und angepasster Spaltenbreiten.
+
+\begin{lstlisting}[caption={Reihenfolge von Textschutz, Bulk-Transfer und Zahlenformatierung in \texttt{FactworkDataImportTool.cs}.}, label={lst:fw_write}]
+string numberFormat = GetExcelNumberFormat(mapping.Parameter);
+
+// 1. Bei Text-Identifikatoren Format VOR dem Schreiben setzen (schuetzt fuehrende Nullen)
+if (numberFormat == "@")
+{
+    targetRange.NumberFormat = "@";
+}
+
+// 2. Komplette Spalte als 2D-Array in einem einzigen COM-Aufruf schreiben
+targetRange.Value2 = columnBuffers[mapping];
+
+// 3. Waehrungs-, Mengen-, Rabatt- und Datumsformate NACH dem Schreiben anwenden
+if (!string.IsNullOrEmpty(numberFormat) && numberFormat != "@")
+{
+    targetRange.NumberFormat = numberFormat;
+}
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/excel/screenshot_FWArticleExcel.png}
+    \caption{Ergebnis eines Artikeldaten-Imports in Excel mit fixierter, hellgelber Kopfzeile, geschützten Bestellnummern und angepassten Spaltenbreiten.}\label{fig:fw_excel_result}
+\end{figure}
+
+% --- Tool 2 ---
+\subsubsection{FactWork Artikel-Links erzeugen (\texttt{FactworkHyperlinkTool})}\label{subsubsec:tool_fw_links}
+Zur schnellen Überprüfung einzelner Bauteile während der Konstruktion oder Beschaffung wandelt dieses Werkzeug eine Spalte mit FactWork- oder Bestellnummern in direkt anklickbare Hyperlinks um, die beim Anklicken den zugehörigen Datensatz unmittelbar im FactWork-Client öffnen.
+
+\smallskip
+Im Unterschied zum reinen Werte-Import liest dieses Werkzeug pro Zeile den bereits formatiert angezeigten Zelltext (\texttt{currentCell.Text}) aus, um sicherzustellen, dass auch zuvor als Zahl gespeicherte Nummern exakt so übergeben werden, wie sie der Benutzer sieht. Über \texttt{FactworkLinkService.TryGetArticleHyperlink} wird für jeden gültigen Artikel die Ziel-URI sowie der kanonische Anzeigetext ermittelt und über \texttt{currentCell.Hyperlinks.Add(...)} hinterlegt. Jedes angefasste Zell-Handle wird unmittelbar im Schleifendurchlauf freigegeben; nicht auflösbare Zellen bleiben unverändert.
+
+% --- Tool 3 ---
+\subsubsection{BMK / Zeichenfolge aufteilen (\texttt{SplitBmkStringTool})}\label{subsubsec:tool_split_bmk}
+In der Elektrotechnik werden Betriebsmittelkennzeichnungen (BMK) nach \textbf{DIN~EN~IEC~81346} strukturiert zusammengesetzt, um funktionale Zuordnung (\texttt{==}), Aufstellungsort (\texttt{++}), Anlage (\texttt{=}), Einbauort (\texttt{+}) und Betriebsmittel (\texttt{-}) in einem einzigen String abzubilden (z.\,B.\ \texttt{==F1++H2=A1+S3-K5}). Für Sortierungen, Filterungen oder Schaltschrank-Auswertungen müssen diese Teilaspekte in separate Spalten aufgetrennt werden.
+
+\smallskip
+Das Werkzeug erlaubt die Vorgabe von bis zu fünf beliebigen, case-sensitiven ASCII-Trennzeichen (Standardbelegung: \texttt{\textquotedbl ==\textquotedbl}, \texttt{\textquotedbl ++\textquotedbl}, \texttt{\textquotedbl =\textquotedbl}, \texttt{\textquotedbl +\textquotedbl}, \texttt{\textquotedbl -\textquotedbl}) sowie die Wahl, ob die Trennzeichen in den Ausgabespalten erhalten bleiben oder entfernt werden sollen. Zunächst fügt das Makro direkt rechts neben der Ausgangsspalte die benötigte Anzahl neuer Spalten ein (\texttt{xlShiftToRight}), erzeugt auf Wunsch die Kopfzeile (\glqq BMK\grqq{} plus Trennzeichen) und liest die gesamte Quellspalte im Bulk ein.
+
+\smallskip
+Der Kernalgorithmus \texttt{AnalyseSegments} berücksichtigt eine wichtige Feinheit bei mehrzeichenigen Trennzeichen (vgl.\ Abbildung~\ref{fig:split_bmk_tikz} und Listing~\ref{lst:split_bmk}): Da \texttt{\textquotedbl =\textquotedbl} ein Präfix von \texttt{\textquotedbl ==\textquotedbl} und \texttt{\textquotedbl +\textquotedbl} ein Präfix von \texttt{\textquotedbl ++\textquotedbl} ist, werden alle eindeutigen Trennzeichen vor der Analyse \textbf{absteigend nach ihrer Zeichenlänge sortiert}. In Phase~1 sucht der Algorithmus für jedes Trennzeichen das erste Auftreten im Eingabestring; fällt eine Fundstelle jedoch genau auf den Startindex eines bereits erkannten längeren Trennzeichens, überspringt eine \texttt{while}-Schleife den bereits belegten Abschnitt (\texttt{start = positions[j] + delims[j].Length}) und sucht dahinter weiter. In Phase~2 wird jeder Abschnitt zwischen seiner eigenen Startposition und der nächstfolgenden gefundenen Trennzeichenposition extrahiert. Beim abschließenden Block-Schreiben (\texttt{Value2}) wird vorher zwingend \texttt{NumberFormat = \textquotedbl @\textquotedbl} gesetzt, damit Excel Teilstrings wie \texttt{=A1} oder \texttt{-K5} nicht fälschlich als fehlerhafte Excel-Formeln interpretiert.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        cell/.style={draw=black!65, minimum height=0.65cm, align=center, font=\ttfamily\footnotesize, fill=white},
+        hdr/.style={cell, fill=yellow!15, font=\sffamily\footnotesize\bfseries},
+        arr/.style={-{Stealth[length=2.2mm]}, thick, teal!60!black}
+    ]
+        % Ausgabespalten unten zuerst als Anker
+        \node[hdr, minimum width=1.6cm] (h1) at (-3.2, 0) {\texttt{==}};
+        \node[hdr, minimum width=1.6cm, right=0pt of h1] (h2) {\texttt{++}};
+        \node[hdr, minimum width=1.6cm, right=0pt of h2] (h3) {\texttt{=}};
+        \node[hdr, minimum width=1.6cm, right=0pt of h3] (h4) {\texttt{+}};
+        \node[hdr, minimum width=1.6cm, right=0pt of h4] (h5) {\texttt{-}};
+
+        \node[cell, minimum width=1.6cm, below=0pt of h1] (c1) {==F1};
+        \node[cell, minimum width=1.6cm, below=0pt of h2] (c2) {++H2};
+        \node[cell, minimum width=1.6cm, below=0pt of h3] (c3) {=A1};
+        \node[cell, minimum width=1.6cm, below=0pt of h4] (c4) {+S3};
+        \node[cell, minimum width=1.6cm, below=0pt of h5] (c5) {-K5};
+
+        \node[cell, fill=green!7, minimum width=1.6cm, below=0pt of c1] (r1) {F1};
+        \node[cell, fill=green!7, minimum width=1.6cm, below=0pt of c2] (r2) {H2};
+        \node[cell, fill=green!7, minimum width=1.6cm, below=0pt of c3] (r3) {A1};
+        \node[cell, fill=green!7, minimum width=1.6cm, below=0pt of c4] (r4) {S3};
+        \node[cell, fill=green!7, minimum width=1.6cm, below=0pt of c5] (r5) {K5};
+
+        \node[font=\sffamily\scriptsize, anchor=east] at ([xshift=-0.2cm]c1.west) {mit Trennzeichen:};
+        \node[font=\sffamily\scriptsize, anchor=east] at ([xshift=-0.2cm]r1.west) {ohne Trennzeichen:};
+
+        % Eingabestring mittig oberhalb von h3
+        \node[cell, fill=blue!6, minimum width=5.6cm, above=1.65cm of h3] (in) {==F1++H2=A1+S3-K5};
+        \node[font=\sffamily\footnotesize\bfseries, left=0.25cm of in] (lblin) {Eingangszelle (BMK):};
+
+        % Pfeil mit sauber hinterlegter Box
+        \draw[arr] (in.south) -- (h3.north) node[midway, fill=white, draw=black!25, rounded corners=2pt, inner sep=3pt, font=\sffamily\scriptsize, align=center, text=black!80] {1.\ Längensortierte Suche (\texttt{\textquotedbl ==\textquotedbl}, \texttt{\textquotedbl ++\textquotedbl} vor \texttt{\textquotedbl =\textquotedbl}, \texttt{\textquotedbl +\textquotedbl}, \texttt{\textquotedbl -\textquotedbl})\\2.\ Überlappungsfreie Abgrenzung bis zur nächsten Fundstelle};
+    \end{tikzpicture}
+    \caption{Zerlegung einer IEC-81346-Betriebsmittelkennzeichnung im \texttt{SplitBmkStringTool} mit Textschutz (\texttt{\textquotedbl @\textquotedbl}) gegen Formelinterpretation.}\label{fig:split_bmk_tikz}
+\end{figure}
+
+\begin{lstlisting}[caption={Überlappungsfreie Positionssuche in \texttt{SplitBmkStringTool.AnalyseSegments}.}, label={lst:split_bmk}]
+for (int i = 0; i < delims.Count; i++)
+{
+    string delim = delims[i];
+    int start = 0;
+    while (true)
+    {
+        int pos = input.IndexOf(delim, start, StringComparison.Ordinal);
+        if (pos < 0) break;
+
+        bool overlap = false;
+        for (int j = i - 1; j >= 0; j--)
+        {
+            if (positions[j] == pos)
+            {
+                // Position gehoert bereits zu einem laengeren Trennzeichen (z. B. "==" statt "=")
+                start = positions[j] + delims[j].Length;
+                overlap = true;
+                break;
+            }
+        }
+        if (!overlap) { positions[i] = pos; break; }
+    }
+}
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \begin{mdframed}[style=exercise]
+        \textbf{Platzhalter für eigenen Screenshot:} Vorher-/Nachher-Darstellung einer exportierten EPLAN-BMK-Spalte in Excel nach Ausführung von \textit{BMK/Zeichenfolge aufteilen} (inklusive eingefügter Spalten mit Kopfzeile \texttt{BMK}, \texttt{==}, \texttt{++}, \texttt{=}, \texttt{+}, \texttt{-}).
+    \end{mdframed}
+    \caption{Beispielhafte Aufteilung einer Betriebsmittelkennzeichnung im Tabellenblatt.}\label{fig:split_bmk_placeholder}
+\end{figure}
+
+% --- Tool 4 ---
+\subsubsection{SxW-Verweis (\texttt{SxWReferenceTool})}\label{subsubsec:tool_sxw}
+Das Werkzeug \textit{SxW-Verweis} (Senkrecht $\times$ Waagrecht-Verweis) verallgemeinert Excels integrierte Nachschlagefunktionen \texttt{SVERWEIS} und \texttt{WVERWEIS}. Klassische Excel-Formeln unterliegen in der Konstruktionspraxis mehreren Einschränkungen: Ein \texttt{SVERWEIS} setzt voraus, dass die gesuchte Schlüsselspalte links von der Wertspalte liegt, erfordert aktive Formelbezüge bei mappenübergreifenden Verweisen und unterstützt keine Mischung aus senkrechten Spalten und waagrechten Zeilen.
+
+\smallskip
+\texttt{SxWReferenceTool} löst diese Einschränkungen vollständig: Über die Präsentationsschicht (\texttt{SxWReference\-ViewModel}) wählt der Konstrukteur eine beliebige geöffnete Arbeitsmappe und eines ihrer Blätter als Quelltabelle aus und legt jeweils unabhängig für Quelle und Ziel fest, ob die Referenz- und Wertvektoren senkrecht (Spalte) oder waagrecht (Zeile) verlaufen. Damit sind alle vier Kombinationen (Spalte$\rightarrow$Spalte, Zeile$\rightarrow$Zeile, Spalte$\rightarrow$Zeile, Zeile$\rightarrow$Spalte) möglich. Im Unterschied zu den übrigen Tools arbeitet \texttt{SxWReferenceTool} stets auf dem aktuellen Zielblatt (\texttt{ExecutionDestination.CurrentSheet}, inklusive Undo-Snapshot), damit bestehende Querverweise erhalten bleiben.
+
+\smallskip
+Algorithmisch arbeitet das Werkzeug in $\mathcal{O}(N + M)$-Zeit (vgl.\ Abbildung~\ref{fig:sxw_tikz}):
+\begin{enumerate}
+    \item Es liest den Referenz- und den Wertvektor der Quelltabelle im Bulk ein (\texttt{ReadVector}) und baut daraus im Arbeitsspeicher ein case-insensitives Hash-Wörterbuch (\texttt{Dictionary<string, object>}) auf (bei doppelten Schlüsseln gilt das erste Vorkommen).
+    \item Anschließend liest es den Referenzvektor der Zieltabelle im Bulk ein, schlägt jeden Schlüssel in konstanter Zeit ($\mathcal{O}(1)$) im Dictionary nach und schreibt das gesamte Ergebnis-Array in einem einzigen COM-Transfer (\texttt{WriteVector}) in die Zielkoordinaten.
+    \item Optional überträgt \texttt{CopyVectorFormatting} abschließend die Zellformatierung des Quellvektors via \texttt{PasteSpecial(xlPasteFormats)} und leert danach die Zwischenablage (\texttt{CutCopyMode = 0}).
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \resizebox{\textwidth}{!}{%
+    \begin{tikzpicture}[
+        node distance=0.55cm and 1.8cm,
+        box/.style={draw=black!65, rounded corners=3pt, minimum height=0.9cm, align=center, font=\footnotesize, fill=white, inner sep=6pt},
+        arr/.style={-{Stealth[length=2.2mm]}, thick}
+    ]
+        \node[box, fill=orange!8, draw=orange!60!black, minimum width=3.8cm] (src) {\textbf{Quelltabelle (bel.\ Mappe/Blatt)}\\Spalte \textit{oder} Zeile\\(Referenz + Wert)};
+        \node[box, fill=teal!8, draw=teal!55!black, minimum width=3.8cm, right=1.85cm of src] (dict) {\textbf{RAM Hash-Dictionary}\\Schlüssel $\rightarrow$ Wert\\Aufbau in $\mathcal{O}(N)$};
+        \node[box, fill=blue!7, draw=blue!55!black, minimum width=3.8cm, right=1.85cm of dict] (tgt) {\textbf{Zieltabelle (Aktives Blatt)}\\Spalte \textit{oder} Zeile\\Abgleich in $\mathcal{O}(M)$};
+
+        \draw[arr] (src) -- node[above, font=\scriptsize] {2\,$\times$\,Bulk-Read} (dict);
+        \draw[arr] (dict) -- node[above, font=\scriptsize] {1\,$\times$\,Bulk-Write} (tgt);
+        \draw[arr, dashed] (src.south) -- ++(0,-0.55cm) -| (tgt.south) node[pos=0.25, below, font=\scriptsize] {Optional: \texttt{PasteSpecial(xlPasteFormats)}};
+    \end{tikzpicture}%
+    }
+    \caption{Ablauf des \texttt{SxWReferenceTool}: Richtungsunabhängiger Abgleich in $\mathcal{O}(N+M)$ mit minimalen COM-Transfers.}\label{fig:sxw_tikz}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \begin{mdframed}[style=exercise]
+        \textbf{Platzhalter für eigenen Screenshot:} Dialogfenster \textit{SxW-Verweis} (\texttt{SxWReferenceExecuteWindow}) mit sichtbarer Umschaltung zwischen \textit{Spalte} und \textit{Zeile} (inklusive Dual-Modus-\texttt{LetterColumnPicker}) sowie der Dropdown-Auswahl für geöffnete Arbeitsmappen und Tabellenblätter.
+    \end{mdframed}
+    \caption{Konfigurationsdialog des Werkzeugs \textit{SxW-Verweis}.}\label{fig:sxw_placeholder}
+\end{figure}
+
+% --- Tool 5 ---
+\subsubsection{Zeilen mit doppelten Spalteneinträgen löschen (\texttt{RemoveDoubleRowsTool})}\label{subsubsec:tool_remove_double}
+Beim Export von Schaltplan-Stücklisten entstehen häufig Positionseinzelzeilen identischer Artikel. Um daraus kompakte Bestell- oder Summenstücklisten zu gewinnen, entfernt \texttt{RemoveDoubleRowsTool} alle Duplikate anhand einer frei wählbaren Schlüsselspalte und fasst diese auf Wunsch rechnerisch zusammen.
+
+\smallskip
+Während eines Top-Down-Durchlaufs verwaltet das Werkzeug ein Wörterbuch (\texttt{Dictionary<string, (int Row, int Count, double Sum)>}), das pro eindeutigem Schlüssel die Zeilennummer des ersten Vorkommens, den Häufigkeitszähler sowie die aufsummierten Mengenwerte aus einer konfigurierbaren Mengenspalte speichert (inklusive robuster Komma-zu-Punkt-Normalisierung in \texttt{ParseToDouble}). Tritt ein Schlüssel erneut auf, werden Zähler und Mengensumme im Tracker aktualisiert und die gesamte aktuelle Zeile mittels \texttt{EntireRow.Delete(xlShiftUp)} entfernt. Algorithmisch entscheidend ist dabei das Index-Verhalten: Beim Löschen einer Zeile rücken alle darunterliegenden Zeilen nach oben auf, sodass der Laufindex \texttt{currentRow} nicht erhöht wird, sondern lediglich die Endgrenze \texttt{endRow} um eins dekrementiert wird. Da bereits registrierte Erstvorkommen stets \textit{oberhalb} der aktuellen Prüfzeile liegen, bleiben alle im Tracker gespeicherten Zeilenindizes exakt gültig, sodass Anzahl und aufsummierte Menge nach Schleifenende zielgenau in die erhaltenen Erstzeilen zurückgeschrieben werden können.
+
+% --- Tool 6 ---
+\subsubsection{Zeilen mit doppelten Spalteneinträgen markieren (\texttt{MarkDoubleRowsTool})}\label{subsubsec:tool_mark_double}
+Im Unterschied zur destruktiven Verdichtung dient dieses Werkzeug der visuellen Qualitätsprüfung -- etwa zum Aufspüren doppelt vergebener Betriebsmittelkennzeichnungen oder Klemmennummern, ohne Datenzeilen zu entfernen.
+
+\smallskip
+Das Werkzeug durchläuft die Referenzspalte von oben nach unten (optional ab Zeile~2 bei aktivierter Überschriftsoption). Für jeden Schlüssel durchsucht eine innere Schleife alle nachfolgenden Zeilen bis \texttt{endRow} (case-insensitiv). Wird ein Duplikat gefunden, das nicht ohnehin direkt unter dem aktuellen Block steht, verschiebt \texttt{MoveRow} die gesamte gefundene Zeile via \texttt{Cut()} und \texttt{Insert(xlShiftDown)} unmittelbar hinter die bisherige Gruppe. Umfasst eine Gruppe mehr als eine Zeile (\texttt{groupCount > 1}), wird der gesamte zusammengehörende Zellblock in der Schlüsselspalte abwechselnd mit Rot (\texttt{RGB(255,0,0)}) und Grün (\texttt{RGB(0,255,0)}) hinterlegt, sodass unmittelbar aufeinanderfolgende Duplikatgruppen optisch klar voneinander getrennt bleiben. Aufgrund der zellweisen Suche und physischen Zeilenverschiebung besitzt dieses Werkzeug eine quadratische Laufzeitkomplexität ($\mathcal{O}(n^2)$), was für typische Konstruktionslisten im dreistelligen Zeilenbereich praxistauglich ist, bei sehr großen Tabellen aber im Ausblick Optimierungspotenzial bietet.
+
+\begin{figure}[H]
+    \centering
+    \begin{mdframed}[style=exercise]
+        \textbf{Platzhalter für eigenen Screenshot:} Ausschnitt eines Excel-Arbeitsblatts nach Ausführung von \textit{Zeilen mit doppelten Spalteneinträgen markieren}, das mehrere zusammengeführte Duplikatgruppen mit abwechselnder roter und grüner Zellmarkierung zeigt.
+    \end{mdframed}
+    \caption{Visuelle Gruppierung und abwechselnde Farbmarkierung identischer Spalteneinträge.}\label{fig:mark_double_placeholder}
+\end{figure}
+
+% --- Tool 7 ---
+\subsubsection{Leere Zeilen löschen (\texttt{RemoveEmptyRowsTool})}\label{subsubsec:tool_remove_empty}
+Exportierte Berichte aus Fremdsystemen enthalten häufig Trenn- oder Leerzeilen, die weiterführende Sortier- und Filterfunktionen in Excel behindern. \texttt{RemoveEmptyRowsTool} entfernt ausschließlich solche Zeilen, in denen \textit{keine einzige} der \num{16384} Spalten einen Inhalt besitzt.
+
+\smallskip
+Für hohe Zuverlässigkeit und Geschwindigkeit kombiniert das Werkzeug zwei Maßnahmen: Erstens iteriert die Schleife \textbf{von unten nach oben} (\textit{Bottom-Up}, \texttt{r = EndRow} bis \texttt{StartRow}), wodurch das Entfernen einer Zeile mittels \texttt{xlShiftUp} keinerlei Auswirkung auf die Zeilenindizes der darüberliegenden, noch zu prüfenden Zeilen hat. Zweitens nutzt es zur Leerheitsprüfung nicht eine langsame C\#-Schleife über alle Spalten, sondern Excels interne, nativ in C implementierte Tabellenfunktion \texttt{Application.WorksheetFunction.CountA(rowRange)}. Liefert diese den Wert~\num{0}, wird die gesamte Zeile in einem einzigen Aufruf gelöscht.
+
+% --- Tool 8 ---
+\subsubsection{Hyperlinks entfernen (\texttt{RemoveHyperlinksTool})}\label{subsubsec:tool_remove_links}
+Sollen Stücklisten mit zuvor erzeugten FactWork-Links extern an Kunden oder Lieferanten weitergegeben werden, müssen die internen \texttt{factwork://}-Verknüpfungen wieder entfernt werden, ohne die sichtbaren Artikelnummern zu verlieren.
+
+\smallskip
+Nach Ermittlung der Bereichsgrenzen fasst das Werkzeug die gesamte Zielspalte zwischen \texttt{StartRow} und \texttt{EndRow} in einem einzigen \texttt{Range}-Objekt zusammen und ruft im Bulk \texttt{fullColumnRange.ClearHyperlinks()} auf. Da Excel beim reinen Entfernen der Link-Funktionalität häufig die blaue Schriftfarbe und Unterstreichung beibehält, setzt das Werkzeug im selben Bereich explizit \texttt{Font.Underline = xlUnderlineStyleNone} sowie \texttt{Font.ColorIndex = xlColorIndexAutomatic} auf die Standardformatierung zurück.
+
+% --- Tool 9 ---
+\subsubsection{Zuordnung Kabel \texorpdfstring{$\leftrightarrow$}{<->} Verschraubung (\texttt{CableGlandAssignmentTool})}\label{subsubsec:tool_cable_gland}
+Dieses Werkzeug stellt Konstrukteuren per Knopfdruck die im Unternehmen standardisierte Nachschlage- und Auslegungstabelle zur Auswahl passender Kabelverschraubungen für gängige Kabeldurchmesser und -typen direkt in der aktuellen Arbeitsmappe bereit.
+
+\smallskip
+Als Datenquelle dient die zentrale Excel-Vorlage \texttt{Q:\textbackslash TEXTA\textbackslash FORMULAR\textbackslash TB1\textbackslash TB1\_Vor01.xls} (Tabellenblatt \texttt{\#019}). Um Konflikte im Multi-User-Netzwerkbetrieb zu vermeiden, prüft \texttt{OpenWorkbook} zunächst, ob die Vorlagendatei bereits in der laufenden Excel-Instanz geöffnet ist (\texttt{wasAlreadyOpen}). Ist dies nicht der Fall, öffnet das Makro die Datei im Hintergrund mit den Parametern \texttt{UpdateLinks: 0} (keine Rückfrage zu externen Verknüpfungen), \texttt{ReadOnly: true} (keine Schreibsperre für Kollegen auf dem Netzlaufwerk) und \texttt{AddToMru: false} (kein Eintrag in der Liste zuletzt verwendeter Dateien). Anschließend kopiert es Blatt \texttt{\#019} als \texttt{Verschraubungen} in die Zielmappe, entfernt bei Ausführung im Modus \texttt{NewSheet} bzw.\ \texttt{NewWorkbook} das von der Pipeline angelegte temporäre Platzhalterblatt, selektiert Zelle \texttt{A2} und schließt eine selbst geöffnete Vorlagendatei im \texttt{finally}-Block ohne Rückfrage (\texttt{SaveChanges: false}).
+
+% ============================================================================
+\subsection{Fazit, kritische Reflexion und Ausblick}\label{subsec:fazit_ausblick}
+
+\subsubsection{Bewertung der erreichten Architektur}
+Durch die Neukonzeption auf Basis einer strikten Dreischichtenarchitektur konnte der historisch gewachsene, unstrukturierte C\#-Bestandscode in eine konsistente, leicht erweiterbare Softwarelösung überführt werden. Die Verlagerung wiederkehrender Infrastrukturaufgaben in \texttt{MacroPipeline}, \texttt{MacroUndoManager} und \texttt{MacroViewModelBase} reduzierte den Codeumfang pro Werkzeug und Dialogfenster erheblich: Während ein neuer Konfigurationsdialog früher individuelle Fehlerbehandlungs-, Zielblatt- und Persistenzroutinen benötigte, genügt heute ein schlankes Optionsmodell, eine knappe ViewModel-Klasse von oft unter 20~Zeilen sowie die Komposition der sechs standardisierten \texttt{UserControls}. Im Konstruktionsalltag sorgen insbesondere die vektorisierten Bulk-Transfers und das zweistufige FactWork-Caching für eine deutliche Zeitersparnis, während Blattschutzprüfung und das versteckte Snapshot-Undo die Arbeitssicherheit spürbar erhöhen.
+
+\subsubsection{Kritische Reflexion und bewusste Grenzen}
+Eine sachliche Betrachtung des erreichten Standes zeigt neben den Stärken auch bewusste Abwägungen und verbleibende technische Optimierungspotenziale:
+\begin{itemize}
+    \item \textbf{Pragmatismus vor Abstraktions-Overhead:} Der bewusste Verzicht auf einen komplexen Dependency-Injection-Container erwies sich im Zusammenspiel mit nativen COM-Ressourcen als vorteilhaft, da kurzlebige \texttt{IDisposable}-Instanzen lokal und nachvollziehbar freigegeben werden können. Dem steht gegenüber, dass automatisierte Unit-Tests ohne Excel-Instanz bislang auf reine C\#-Logik (wie die String-Zerlegung in \texttt{AnalyseSegments} oder die Spaltenumrechnung) beschränkt bleiben und die End-to-End-Verifikation bislang manuell in Excel erfolgt -- ein dediziertes Testprojekt existiert in der Solution derzeit noch nicht.
+    \item \textbf{Einstufiger Undo-Umfang:} Der \texttt{MacroUndoManager} sichert stets genau die letzte \texttt{CurrentSheet}-Operation. Bei einem Wechsel zwischen mehreren geöffneten Arbeitsmappen ohne vorheriges Speichern verbleiben ältere \texttt{\_bkp\_}-Blätter in der vorherigen Mappe bis zum Speichern oder Schließen aktiv, da \texttt{ClearPreviousBackup} nur in der jeweils aktiven Mappe aufräumt.
+    \item \textbf{Vereinheitlichungs- und Optimierungsdetails:} Vier der neun Werkzeuge werfen beim parameterlosen Aufruf über die Basisschnittstelle \texttt{IMacro.Execute} eine \texttt{NotSupportedException}, während fünf Werkzeuge ein kontrolliertes \texttt{MacroResult.Failure} zurückgeben -- hier wäre eine einheitliche Rückgabe sauberer. Ebenso ließen sich im \texttt{MarkDoubleRowsTool} die wiederholten zellweisen COM-Abfragen durch ein vorab eingelesenes Schlüssel-Array beschleunigen, im \texttt{FactworkArticleService} OQL-Abfrageparameter noch konsequenter gegen Anführungszeichen absichern und wiederkehrende XAML-Fensterstile aus den neun Dialogdateien in ein zentrales \texttt{ResourceDictionary} auslagern.
+\end{itemize}
+
+\subsubsection{Ausblick}
+Aufbauend auf der geschaffenen Architektur bieten sich für weiterführende Iterationen drei naheliegende Ausbauschritte an: Erstens die Einrichtung eines automatisierten Testprojekts für alle UI- und Excel-unabhängigen Algorithmen sowie für die JSON-Einstellungspersistenz. Zweitens das optionale Pausieren der automatischen Excel-Formelneuberechnung (\texttt{Application.Calculation}) innerhalb von \texttt{ExcelStateGuard}, um bei Arbeitsmappen mit vielen tausend Formeln noch weitere Laufzeitreserven zu erschließen. Drittens die Bereinigung der im Projektverlauf nicht genutzten Paketreferenzen sowie die Zentralisierung der XAML-Formatvorlagen, um Wartung und Paketgröße der ClickOnce-Auslieferung weiter zu verschlanken.
