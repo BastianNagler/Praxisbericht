@@ -1,0 +1,122 @@
+\resizebox{0.7\textwidth}{!}{%
+    \begin{tikzpicture}[
+        node distance=0.65cm and 0.35cm,
+        stepbox/.style={
+                rectangle,
+                draw=black!75,
+                rounded corners=3pt,
+                text width=12.0cm,
+                inner xsep=6pt,
+                inner ysep=6pt,
+                align=center,
+                font=\small,
+                thick
+            },
+        branchbox/.style={
+                rectangle,
+                draw=black!75,
+                rounded corners=3pt,
+                text width=3.5cm,
+                minimum height=1.35cm,
+                inner xsep=6pt,
+                inner ysep=5pt,
+                align=center,
+                font=\footnotesize,
+                fill=green!6,
+                thick
+            },
+        arrow/.style={-{Stealth[length=2.4mm]}, thick, draw=black!80}
+        ]
+        % Schritt 1: Vorprüfung
+        \node[stepbox, fill=black!5] (check) {
+            \textbf{1. Vorprüfung \& Blattschutz-Check}\\[2pt]
+            \footnotesize Prüft Excel-Instanz \& aktives Blatt; \\
+            Abbruch falls Ausgabe auf aktuellem Blatt und Blattschutz aktiv
+        };
+
+        % Schritt 2: StateGuard Eintritt
+        \node[stepbox, fill=orange!12, below=of check] (guard_in) {
+            \textbf{2. Excel-Zustand einfrieren (\texttt{ExcelStateGuard.Capture})}\\[2pt]
+            \footnotesize Sichert aktuellen Zustand und setzt \texttt{ScreenUpdating}, \texttt{DisplayAlerts}, \texttt{EnableEvents = false}
+        };
+
+        % Schritt 3: Zielvorbereitung
+        \node[stepbox, fill=green!10, below=0.95cm of guard_in] (dest) {
+            \textbf{3. Zielblatt vorbereiten (\texttt{SetupDestination})}\\[2pt]
+            \footnotesize Verzweigung anhand des gewählten \texttt{ExecutionDestination}-Modus
+        };
+
+        % Drei parallele Zweige (exakt bündig zur 12,4cm-Gesamtbreite)
+        \node[branchbox, below=0.7cm of dest] (dest_mid) {
+            \textbf{\texttt{NewSheet}}\\[2pt]
+            1:1-Kopie in derselben Arbeitsmappe (inkl.\ Formate \& Filter)
+        };
+        \node[branchbox, left=0.35cm of dest_mid] (dest_left) {
+            \textbf{\texttt{CurrentSheet}}\\[2pt]
+            Kopiert das aktuelle Blatt als versteckt, um ggf. Änderungen rückgängig zu machen
+        };
+        \node[branchbox, right=0.35cm of dest_mid] (dest_right) {
+            \textbf{\texttt{NewWorkbook}}\\[2pt]
+            Öffnet neue Excel-Mappe \& klont Quellblatt in neue Mappe
+        };
+
+        % Schritt 4: Werkzeug-Delegate
+        \node[stepbox, fill=blue!10, below=0.7cm of dest_mid] (exec) {
+            \textbf{4. Fachlogik des Werkzeugs ausführen (\texttt{action(ctx)})}\\[2pt]
+            \footnotesize Tool arbeitet im RAM auf \texttt{TargetWorksheet} und sammelt Hinweise via \texttt{ctx.AddWarning(\ldots)}
+        };
+
+        % Schritt 5: Fokus-Wiederherstellung
+        \node[stepbox, fill=blue!5, below=of exec] (focus) {
+            \textbf{5. SDI-Fensterfokus wiederherstellen (\texttt{ActivateTargetWindow})}\\[2pt]
+            \footnotesize Aktiviert Zielarbeitsmappe und Menüband über Win32-API (\texttt{SetForegroundWindow})
+        };
+
+        % Finally: StateGuard Austritt
+        \node[stepbox, fill=orange!12, below=0.95cm of focus] (guard_out) {
+            \textbf{\texttt{finally}: Zustand wiederherstellen (\texttt{ExcelStateGuard.Dispose})}\\[2pt]
+            \footnotesize Stellt ursprüngliche Excel-Einstellungen garantiert wieder her (auch bei Laufzeitfehlern)
+        };
+
+        % Rückgabe
+        \node[stepbox, fill=black!5, below=of guard_out] (result) {
+            \textbf{Rückgabe: \texttt{MacroResult}}\\[2pt]
+            \footnotesize Strukturierte Rückmeldung mit Erfolgsstatus, Warnungsliste oder Fehlermeldung
+        };
+
+        % Gestrichelter Rahmen für den geschützten using-/try-Block im Hintergrund
+        \begin{scope}[on background layer]
+            \node[
+                draw=orange!70!black,
+                dashed,
+                thick,
+                rounded corners=4pt,
+                fill=orange!3,
+                inner sep=8pt,
+                fit=(dest)(dest_left)(dest_right)(exec)(focus),
+                label={[anchor=south east, font=\scriptsize\ttfamily, text=orange!75!black]north east:using (ExcelStateGuard) / try-Block}
+            ] (trybox) {};
+        \end{scope}
+
+        % Verbindungspfeile
+        \draw[arrow] (check) -- (guard_in);
+        \draw[arrow] (guard_in) -- (dest);
+
+        % Verzweigung nach SetupDestination
+        \coordinate[below=0.35cm of dest] (split);
+        \draw[arrow] (dest.south) -- (split) -| (dest_left.north);
+        \draw[arrow] (split) -- (dest_mid.north);
+        \draw[arrow] (split) -| (dest_right.north);
+
+        % Zusammenführung vor Tool-Ausführung
+        \coordinate[below=0.35cm of dest_mid] (merge);
+        \draw[thick, draw=black!80] (dest_left.south) |- (merge);
+        \draw[thick, draw=black!80] (dest_mid.south) -- (merge);
+        \draw[thick, draw=black!80] (dest_right.south) |- (merge);
+        \draw[arrow] (merge) -- (exec.north);
+
+        \draw[arrow] (exec) -- (focus);
+        \draw[arrow] (focus) -- (guard_out);
+        \draw[arrow] (guard_out) -- (result);
+    \end{tikzpicture}%
+}

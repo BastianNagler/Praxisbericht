@@ -1,0 +1,120 @@
+\resizebox{0.95\textwidth}{!}{%
+    \begin{tikzpicture}[
+        fullbox/.style={
+                rectangle,
+                draw=black!75,
+                rounded corners=3pt,
+                text width=13.6cm,
+                inner xsep=6pt,
+                inner ysep=6pt,
+                align=center,
+                font=\small,
+                thick
+            },
+        cachebox/.style={
+                rectangle,
+                draw=black!75,
+                rounded corners=3pt,
+                text width=5.2cm,
+                minimum height=2.25cm,
+                inner xsep=6pt,
+                inner ysep=6pt,
+                align=center,
+                font=\footnotesize,
+                fill=green!8,
+                thick
+            },
+        combox/.style={
+                rectangle,
+                draw=black!75,
+                rounded corners=3pt,
+                text width=6.2cm,
+                minimum height=2.25cm,
+                inner xsep=6pt,
+                inner ysep=6pt,
+                align=center,
+                font=\footnotesize,
+                fill=orange!10,
+                thick
+            },
+        stageframe/.style={
+                draw=black!50,
+                dashed,
+                thick,
+                rounded corners=4pt,
+                fill=black!2,
+                inner sep=9pt
+            },
+        arrow/.style={-{Stealth[length=2.4mm]}, thick, draw=black!80}
+        ]
+        % Eingang
+        \node[fullbox, fill=black!5] (input) {
+            \textbf{Eingang: \texttt{TryGetArticleValues(key, language, amount, paramSet)}}\\[2pt]
+            \footnotesize Aufruf je Tabellenzeile aus dem \texttt{FactworkDataImportTool}
+        };
+
+        % Stufe 1: Artikel-ID-Auflösung (links RAM-Cache, rechts COM/OQL)
+        \node[cachebox, below=1.1cm of input.south west, anchor=north west] (s1_cache) {
+            \textbf{\texttt{\_articleIdCache}} (\(\mathcal{O}(1)\))\\[3pt]
+            Lookup per \texttt{key}\\
+            Hit \texttt{``''} (Negativ-Cache) \(\rightarrow\)\\
+            sofortiger Abbruch (\texttt{false})
+        };
+
+        \node[combox, below=1.1cm of input.south east, anchor=north east] (s1_miss) {
+            \textbf{FactWork-ID-Suche (COM / OQL)}\\[3pt]
+            1.\ \texttt{GetArtikelAusBestellNummer}\\
+            2.\ Fallback: OQL \texttt{PtArtikelExtent}\\
+            (nicht gefunden \(\rightarrow\) \texttt{``''} ablegen)
+        };
+
+        % Stufe 2: Stammdaten-Cache (links RAM-Cache, rechts Lazy COM/OQL)
+        \node[cachebox, below=1.55cm of s1_cache.south west, anchor=north west] (s2_cache) {
+            \textbf{\texttt{\_articleDataCache}} (\(\mathcal{O}(1)\))\\[3pt]
+            Schlüssel: \texttt{ArticleID|Language}\\
+            Speichert Stammdaten \& normierte\\
+            Einzelpreise (\texttt{double})
+        };
+
+        \node[combox, below=1.55cm of s1_miss.south east, anchor=north east] (s2_miss) {
+            \textbf{\texttt{FetchArticleDataFromCom}}\\[3pt]
+            \texttt{GetGenericArtikel} + nur \texttt{paramSet}:\\
+            Lazy \texttt{getSupplier()}, optional \texttt{Sprachen}\\
+            \& gebündelte OQL; \texttt{finally}: \texttt{ReleaseCom}
+        };
+
+        % Stufe 3: Mengenberechnung im RAM
+        \node[fullbox, fill=blue!10, below=1.25cm of s2_cache.south west, anchor=north west] (s3) {
+            \textbf{Stufe 3: \texttt{BuildResultsForAmount} (reine RAM-Verarbeitung ohne COM)}\\[2pt]
+            \footnotesize Liest Stammdaten-Dictionary aus dem Cache, multipliziert Einzelpreise (\texttt{SalesPriceTimesQty}, \texttt{PurchasePriceTimesQty}) in C\# mit \texttt{amount} und liefert typisierte Werte zurück
+        };
+
+        % Gestrichelte Stufen-Rahmen im Hintergrund
+        \begin{scope}[on background layer]
+            \node[
+                stageframe,
+                fit=(s1_cache)(s1_miss),
+                label={[anchor=south east, font=\scriptsize\ttfamily, text=black!75]north east:Stufe 1: ResolveArticleId}
+            ] (frame1) {};
+
+            \node[
+                stageframe,
+                fit=(s2_cache)(s2_miss),
+                label={[anchor=south east, font=\scriptsize\ttfamily, text=black!75]north east:Stufe 2: GetOrLoadArticleData}
+            ] (frame2) {};
+        \end{scope}
+
+        % Senkrechte Hauptpfeile (Fast Path über den RAM-Cache)
+        \draw[arrow] (input.south -| s1_cache.north) -- (s1_cache.north);
+        \draw[arrow] (s1_cache.south) -- node[right, font=\footnotesize] {gültige \texttt{articleId}} (s2_cache.north);
+        \draw[arrow] (s2_cache.south) -- node[right, font=\footnotesize] {Stammdaten-Dictionary (RAM)} (s3.north -| s2_cache.south);
+
+        % Waagerechte Cache-Miss- / Speicher-Pfeile in Stufe 1
+        \draw[arrow] ([yshift=8pt]s1_cache.east) -- node[above, font=\scriptsize] {Miss} ([yshift=8pt]s1_miss.west);
+        \draw[arrow] ([yshift=-8pt]s1_miss.west) -- node[below, font=\scriptsize] {Speichern} ([yshift=-8pt]s1_cache.east);
+
+        % Waagerechte Cache-Miss- / Speicher-Pfeile in Stufe 2
+        \draw[arrow] ([yshift=8pt]s2_cache.east) -- node[above, font=\scriptsize] {Miss} ([yshift=8pt]s2_miss.west);
+        \draw[arrow] ([yshift=-8pt]s2_miss.west) -- node[below, font=\scriptsize] {Speichern} ([yshift=-8pt]s2_cache.east);
+    \end{tikzpicture}%
+}
