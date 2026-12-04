@@ -54,19 +54,19 @@ Aus dieser Architekturbrücke ergeben sich zwei zentrale technische Herausforder
 \begin{figure}[H]
     \centering
     \begin{tikzpicture}[
-            node distance=0.55cm and 0.9cm,
-            box/.style={draw=black!65, rounded corners=3pt, minimum height=0.85cm, align=center, font=\footnotesize, fill=white},
-            excelbox/.style={box, fill=blue!6, draw=blue!50!black, minimum width=2.8cm},
-            csbox/.style={box, fill=teal!6, draw=teal!50!black, minimum width=2.8cm},
-            container/.style={draw=black!35, dashed, rounded corners=5pt, inner sep=9pt, fill=black!2},
-            arr/.style={-{Stealth[length=2.3mm]}, thick}
+        node distance=0.55cm and 0.9cm,
+        box/.style={draw=black!65, rounded corners=3pt, minimum height=0.85cm, align=center, font=\footnotesize, fill=white},
+        excelbox/.style={box, fill=blue!6, draw=blue!50!black, minimum width=2.8cm},
+        csbox/.style={box, fill=teal!6, draw=teal!50!black, minimum width=2.8cm},
+        container/.style={draw=black!35, dashed, rounded corners=5pt, inner sep=9pt, fill=black!2},
+        arr/.style={-{Stealth[length=2.3mm]}, thick}
         ]
         % Oben: Zellweiser Zugriff
-        \node[excelbox] (ex1) {\textbf{Excel (COM)}\\Tabelle $N \times M$ Zellen};
+        \node[excelbox] (ex1) {\textbf{Excel (COM)}\\Tabelle \(N \times M\) Zellen};
         \node[csbox, right=3.8cm of ex1] (cs1) {\textbf{.NET / C\# Logik}\\Zellweise Schleife};
 
-        \draw[arr, red!70!black] ([yshift=6pt]ex1.east) -- node[above, font=\scriptsize, align=center] {$N \times M$ Lese-COM-Aufrufe} ([yshift=6pt]cs1.west);
-        \draw[arr, red!70!black] ([yshift=-6pt]cs1.west) -- node[below, font=\scriptsize, align=center] {$N \times M$ Schreib-COM-Aufrufe} ([yshift=-6pt]ex1.east);
+        \draw[arr, red!70!black] ([yshift=6pt]ex1.east) -- node[above, font=\scriptsize, align=center] {\(N \times M\) Lese-COM-Aufrufe} ([yshift=6pt]cs1.west);
+        \draw[arr, red!70!black] ([yshift=-6pt]cs1.west) -- node[below, font=\scriptsize, align=center] {\(N \times M\) Schreib-COM-Aufrufe} ([yshift=-6pt]ex1.east);
 
         \node[font=\footnotesize\bfseries, text=red!65!black, anchor=west] at ([yshift=0.9cm]ex1.north west) {A) Naiver Ansatz: Einzelzellzugriff (hoher Marshaling-Overhead)};
 
@@ -75,11 +75,11 @@ Aus dieser Architekturbrücke ergeben sich zwei zentrale technische Herausforder
         \end{scope}
 
         % Unten: Blocktransfer
-        \node[excelbox, below=1.85cm of ex1] (ex2) {\textbf{Excel (COM)}\\Tabelle $N \times M$ Zellen};
+        \node[excelbox, below=1.85cm of ex1] (ex2) {\textbf{Excel (COM)}\\Tabelle \(N \times M\) Zellen};
         \node[csbox, right=3.8cm of ex2] (cs2) {\textbf{.NET / C\# RAM}\\2D-Array \texttt{object[,]}};
 
-        \draw[arr, green!50!black] ([yshift=7pt]ex2.east) -- node[above, font=\scriptsize] {1\,$\times$\,Block-Read (\texttt{Value2})} ([yshift=7pt]cs2.west);
-        \draw[arr, green!50!black] ([yshift=-7pt]cs2.west) -- node[below, font=\scriptsize] {1\,$\times$\,Block-Write (\texttt{Value2})} ([yshift=-7pt]ex2.east);
+        \draw[arr, green!50!black] ([yshift=7pt]ex2.east) -- node[above, font=\scriptsize] {1\,\(\times\)\,Block-Read (\texttt{Value2})} ([yshift=7pt]cs2.west);
+        \draw[arr, green!50!black] ([yshift=-7pt]cs2.west) -- node[below, font=\scriptsize] {1\,\(\times\)\,Block-Write (\texttt{Value2})} ([yshift=-7pt]ex2.east);
         \draw[arr, teal!60!black, loop right, distance=0.8cm] (cs2.east) to node[right, font=\scriptsize, align=left] {Verarbeitung\\komplett im RAM} (cs2.east);
 
         \node[font=\footnotesize\bfseries, text=green!45!black, anchor=west] at ([yshift=0.9cm]ex2.north west) {B) Optimierter Ansatz im Add-In: Vektorisierter Blocktransfer};
@@ -121,12 +121,12 @@ Um die im alten Bestandscode fehlende Trennung der Zuständigkeiten baulich zu e
     \centering
     \resizebox{\textwidth}{!}{%
         \begin{tikzpicture}[
-                layer/.style={draw=black!65, rounded corners=4pt, minimum width=4.6cm, minimum height=1.35cm, align=center, font=\footnotesize, fill=white},
-                ext/.style={draw=black!65, rounded corners=4pt, minimum width=3.2cm, minimum height=1.15cm, align=center, font=\footnotesize, fill=black!4},
-                arr/.style={-{Stealth[length=2.2mm]}, thick},
-                biarr/.style={{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}, thick},
-                darr/.style={-{Stealth[length=2.2mm]}, thick, dashed},
-                bidarr/.style={{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}, thick, dashed}
+            layer/.style={draw=black!65, rounded corners=4pt, minimum width=4.6cm, minimum height=1.35cm, align=center, font=\footnotesize, fill=white},
+            ext/.style={draw=black!65, rounded corners=4pt, minimum width=3.2cm, minimum height=1.15cm, align=center, font=\footnotesize, fill=black!4},
+            arr/.style={-{Stealth[length=2.2mm]}, thick},
+            biarr/.style={{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}, thick},
+            darr/.style={-{Stealth[length=2.2mm]}, thick, dashed},
+            bidarr/.style={{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}, thick, dashed}
             ]
             % Mittlere Spalte: die drei Schichten der Solution
             \node[layer, fill=blue!7, draw=blue!55!black] (host) {\textbf{AddInTB1} (Host \& Ribbon)\\\scriptsize\texttt{ThisAddIn}, \texttt{Ribbon1}};
@@ -149,7 +149,7 @@ Um die im alten Bestandscode fehlende Trennung der Zuständigkeiten baulich zu e
             \draw[arr] (host) -- node[right, font=\scriptsize] {öffnet Dialog} (ui);
             \draw[arr] (ui) -- node[right, font=\scriptsize] {ruft \texttt{IMacro.Execute}} (domain);
             \draw[arr] ([yshift=-4pt]host.east) -- ++(0.5cm,0) |- ([yshift=10pt]domain.east)
-                node[pos=0.25, right, font=\scriptsize, align=left] {Undo, Purge\\\& Resources};
+            node[pos=0.25, right, font=\scriptsize, align=left] {Undo, Purge\\\& Resources};
 
             % Externe Kommunikation nach links (Excel)
             \draw[biarr] (excel.east |- host.center) -- (host.west)
@@ -163,8 +163,8 @@ Um die im alten Bestandscode fehlende Trennung der Zuständigkeiten baulich zu e
 
             % Externe Kommunikation nach rechts (FactWork)
             \draw[bidarr] ([yshift=-10pt]domain.east) -- (fw.west)
-                node[pos=0.73, above, font=\scriptsize] {COM / OQL}
-                node[pos=0.73, below, font=\scriptsize] {(nur FactWork-Tools)};
+            node[pos=0.73, above, font=\scriptsize] {COM / OQL}
+            node[pos=0.73, below, font=\scriptsize] {(nur FactWork-Tools)};
 
             % Rahmen der Visual-Studio-Solution
             \begin{scope}[on background layer]
@@ -211,7 +211,9 @@ Jede Optionsklasse (z.\,B.\ \texttt{SplitBmkStringOptions} oder \texttt{RemoveDo
 \subsection{Zentrale Ausführungsinfrastruktur (\texttt{Macros.Core} und \texttt{Macros.Utils})}\label{subsec:core_infra}
 
 \subsubsection{Einheitlicher Werkzeugvertrag und Ergebnismodell}
-Alle neun Werkzeuge des Add-Ins erfüllen denselben vertraglichen Rahmen in \texttt{Macros.Core}. Die Schnittstelle \texttt{IMacro} (vergleichbar mit einer rein abstrakten Basisklasse in C++ oder einer abstrakten Basisklasse \texttt{ABC} in Python) schreibt lediglich die Metadaten \texttt{Id}, \texttt{Name} und \texttt{Description} sowie eine parameterlose Ausführung vor. Für konfigurierbare Werkzeuge erweitert \texttt{IMacro<in TOptions>} diesen Vertrag um eine typsichere \texttt{Execute}-Methode mit stark typisiertem Optionsobjekt (vgl.\ Listing~\ref{lst:imacro}). Der Schlüsselwortzusatz \texttt{in} kennzeichnet dabei Kontravarianz bei generischen Schnittstellen, während der eigentliche Ausführungskontext im Objekt \texttt{MacroExecutionContext} übergeben wird.
+Alle neun Werkzeuge des Add-Ins erfüllen denselben vertraglichen Rahmen in \texttt{Macros.Core}. Die Schnittstelle \texttt{IMacro} (vergleichbar mit einer rein abstrakten Basisklasse in C++) schreibt lediglich die Metadaten \texttt{Id}, \texttt{Name} und \texttt{Description} sowie eine parameterlose Ausführung vor. Für konfigurierbare Werkzeuge erweitert \texttt{IMacro<in TOptions>} diesen Vertrag um eine typsichere \texttt{Execute}-Methode mit stark typisiertem Optionsobjekt (vgl.\ Listing~\ref{lst:imacro}), während die Laufzeitreferenzen auf Excel im Objekt \texttt{MacroExecutionContext} übergeben werden.
+
+Der Schlüsselwortzusatz \texttt{in} kennzeichnet dabei \textbf{Kontravarianz} bei generischen Schnittstellen und hat zwei direkte Auswirkungen: Zum einen garantiert er zur Kompilierzeit, dass der Typparameter \texttt{TOptions} ausschließlich als Eingabe (\textit{Input}) und niemals als Rückgabewert verwendet wird. Zum anderen kehrt er die Zuweisungsrichtung gegenüber der Vererbung um (daher \textit{kontra}-variant): Ein Werkzeug, das mit allgemeineren Basis-Optionen auskommt, lässt sich typsicher überall dort einsetzen, wo ein Werkzeug für eine spezialisierte, abgeleitete Optionsklasse erwartet wird. Erbt beispielsweise \texttt{ErweiterteOptions} von \texttt{BasisOptions}, kann ein \texttt{IMacro<BasisOptions>} direkt einer Variable vom Typ \texttt{IMacro<ErweiterteOptions>} zugewiesen werden -- denn das Werkzeug liest ausschließlich die ohnehin vorhandenen Basisfelder aus dem übergebenen Objekt aus.
 
 \begin{lstlisting}[caption={Einheitlicher Schnittstellenvertrag aller Werkzeuge in \texttt{Macros/Core/IMacro.cs}.}, label={lst:imacro}, emph={[2]IMacro, MacroExecutionContext, MacroResult}]
 public interface IMacro
@@ -235,7 +237,7 @@ Zur Laufzeit kapselt \texttt{MacroExecutionContext} alle relevanten Referenzen a
 Die Rückgabe erfolgt stets über ein unveränderliches \texttt{MacroResult}-Objekt. Es unterscheidet sauber zwischen einem \textbf{harten Abbruchfehler} (\texttt{MacroResult.Failure}, z.\,B.\ bei geschütztem Blatt oder fehlender FactWork-Schnittstelle) und einem \textbf{erfolgreichen Durchlauf mit optionalen Warnungen} (\texttt{MacroResult.Success}). Auf diese Weise bricht beispielsweise ein 500-zeiliger Artikelimport nicht wegen einer einzigen unbekannten Bestellnummer ab, sondern schließt regulär ab und meldet alle nicht gefundenen Einträge gebündelt am Ende.
 
 \subsubsection{Die zentrale Ausführungspipeline (\texttt{MacroPipeline})}
-Sämtliche Querschnittsaufgaben vor, während und nach der eigentlichen Tabellenbearbeitung sind in der statischen Klasse \texttt{MacroPipeline} gebündelt. Jedes Werkzeug ruft lediglich \texttt{MacroPipeline.Run(app, destination, ctx => \{ ... \})} auf und übergibt seine eigentliche Fachlogik als anonyme Funktion (\textit{Lambda-Delegate}, vergleichbar mit \texttt{std::function} in C++ oder einem Funktionsobjekt in Python). Dieses \textit{Execute-Around}-Muster garantiert einen identischen Lebenszyklus über alle Werkzeuge hinweg (vgl.\ Abbildung~\ref{fig:pipeline_flow} und Listing~\ref{lst:pipeline}):
+Sämtliche Querschnittsaufgaben vor, während und nach der eigentlichen Tabellenbearbeitung sind in der statischen Klasse \texttt{MacroPipeline} gebündelt. Jedes Werkzeug ruft lediglich \texttt{MacroPipeline.Run(app, destination, ctx => \{ ... \})} auf und übergibt seine eigentliche Fachlogik als anonyme Funktion (\textit{Lambda-Delegate}, vergleichbar mit \texttt{std::function} in C++). Dieses \textit{Execute-Around}-Muster garantiert einen identischen Lebenszyklus über alle Werkzeuge hinweg (vgl.\ Abbildung~\ref{fig:pipeline_flow} und Listing~\ref{lst:pipeline}):
 
 \begin{enumerate}
     \item \textbf{Blattschutzprüfung:} Soll das aktive Blatt direkt verändert werden (Modus \texttt{CurrentSheet}) und ist dessen Inhalt geschützt (\texttt{ProtectContents}), bricht die Pipeline sofort mit einer klaren Meldung ab, ohne Änderungen vorzunehmen.
@@ -250,13 +252,13 @@ Sämtliche Querschnittsaufgaben vor, während und nach der eigentlichen Tabellen
 \begin{figure}[H]
     \centering
     \begin{tikzpicture}[
-            node distance=0.45cm and 0.9cm,
-            stepbox/.style={draw=black!65, rounded corners=3pt, minimum width=5.6cm, minimum height=0.62cm, align=center, font=\footnotesize, fill=white},
-            guardbox/.style={stepbox, fill=orange!8, draw=orange!60!black},
-            corebox/.style={stepbox, fill=teal!8, draw=teal!55!black},
-            dec/.style={diamond, aspect=2.6, draw=black!65, fill=yellow!10, align=center, font=\scriptsize, inner sep=1pt},
-            errbox/.style={draw=red!60!black, fill=red!7, rounded corners=3pt, minimum width=3.4cm, minimum height=0.62cm, align=center, font=\scriptsize},
-            arr/.style={-{Stealth[length=2.2mm]}, thick}
+        node distance=0.45cm and 0.9cm,
+        stepbox/.style={draw=black!65, rounded corners=3pt, minimum width=5.6cm, minimum height=0.62cm, align=center, font=\footnotesize, fill=white},
+        guardbox/.style={stepbox, fill=orange!8, draw=orange!60!black},
+        corebox/.style={stepbox, fill=teal!8, draw=teal!55!black},
+        dec/.style={diamond, aspect=2.6, draw=black!65, fill=yellow!10, align=center, font=\scriptsize, inner sep=1pt},
+        errbox/.style={draw=red!60!black, fill=red!7, rounded corners=3pt, minimum width=3.4cm, minimum height=0.62cm, align=center, font=\scriptsize},
+        arr/.style={-{Stealth[length=2.2mm]}, thick}
         ]
         \node[stepbox, fill=blue!7, draw=blue!55!black] (start) {\textbf{Start:} \texttt{MacroPipeline.Run(app, destination, action)}};
         \node[dec, below=of start] (prot) {Blattschutz aktiv \&\\ \texttt{CurrentSheet}?};
@@ -359,15 +361,15 @@ Um doppelte Berechnungslogik in den neun Werkzeugen zu vermeiden, bündelt der N
 \begin{itemize}
     \item \textbf{\texttt{RangeBounds} (\texttt{readonly struct}):} Repräsentiert einen auszuwertenden Bereich aus \texttt{StartRow}, \texttt{EndRow} und \texttt{InputColumnIndex}. Als unveränderlicher Werttyp liefert er Methoden wie \texttt{ShiftRows(delta)} oder \texttt{ShiftStartRow(delta)}, die bei Zeilenverschiebungen (etwa durch eine eingefügte Kopfzeile) jeweils eine neue Instanz zurückgeben, statt bestehende Zustände unbemerkt zu verändern.
     \item \textbf{\texttt{SelectionHelper}:} Berechnet \texttt{RangeBounds} einheitlich für die drei Auswahlmodi \glqq Nur markierter Bereich\grqq{} (\texttt{OnlySelection}), \glqq Nur markierte Zeilen in definierter Spalte\grqq{} (\texttt{OnlySelectedRows}) sowie \glqq Gesamte Spalte\grqq{}. Im Vollspaltenmodus springt \texttt{GetLastRowInColumn} von der untersten Excel-Zeile (\num{1048576}) mittels \texttt{End[xlUp]} nach oben und prüft den Spezialfall, ob Zeile~1 ebenfalls leer ist.
-    \item \textbf{\texttt{HeaderHelper}:} Schreibt Überschriften formatiert in Zeile~1 (Textformat \texttt{"@"}, zentriert, Fettdruck, hellgelber Hintergrund \texttt{0xE0FFFF}), fügt auf Wunsch vorab eine neue erste Zeile ein (\texttt{xlShiftDown}), fixiert die oberste Zeile über \texttt{FreezeTopRow} (\texttt{SplitRow = 1}, \texttt{FreezePanes = true}) und berechnet die verschobenen Datenzeilen-Grenzen sauber neu.
-    \item \textbf{\texttt{LetterColumnToIndex} und \texttt{FormattingHelper}:} Ersterer übernimmt die bijektive Basis-26-Umrechnung ohne Null zwischen Excel-Spaltenbuchstaben und 1-basierten Indizes (\texttt{A} $\leftrightarrow 1$ bis \texttt{XFD} $\leftrightarrow \num{16384}$); Letzterer passt Spaltenbreiten automatisiert über \texttt{AutoFit()} an und gibt alle Spalten-COM-Objekte sofort wieder frei.
+    \item \textbf{\texttt{HeaderHelper}:} Schreibt Überschriften formatiert in Zeile~1 (Textformat \texttt{``@''}, zentriert, Fettdruck, hellgelber Hintergrund \texttt{0xE0FFFF}), fügt auf Wunsch vorab eine neue erste Zeile ein (\texttt{xlShiftDown}), fixiert die oberste Zeile über \texttt{FreezeTopRow} (\texttt{SplitRow = 1}, \texttt{FreezePanes = true}) und berechnet die verschobenen Datenzeilen-Grenzen sauber neu.
+    \item \textbf{\texttt{LetterColumnToIndex} und \texttt{FormattingHelper}:} Ersterer übernimmt die bijektive Basis-26-Umrechnung ohne Null zwischen Excel-Spaltenbuchstaben und 1-basierten Indizes (\texttt{A} \(\leftrightarrow 1\) bis \texttt{XFD} \(\leftrightarrow \num{16384}\)); Letzterer passt Spaltenbreiten automatisiert über \texttt{AutoFit()} an und gibt alle Spalten-COM-Objekte sofort wieder frei.
 \end{itemize}
 
 % ============================================================================
 \subsection{Gekapselte ERP-Anbindung an FactWork (\texttt{Macros.Services})}\label{subsec:factwork_services}
 
 \subsubsection{COM-Schnittstelle und POET-Objektdatenbank}
-Die Anbindung an das ERP-System \textit{FactWork} erfolgt über die lokal referenzierten Bibliotheken \texttt{Factwork\_VB.dll} (COM-Typbibliothek mit eingebetteten Interop-Typen) und \texttt{FwInterop.dll} (verwaltete Schnittstellenstrukturen). Den Einstiegspunkt bildet die COM-Klasse \texttt{Factwork\_VB\_DataExchange}, über die das Artikel-Interface \texttt{IFactwork\_VB\_Artikel} bezogen wird. Da FactWork intern auf der objektorientierten Datenbank \textit{POET} aufbaut, liefert das Artikel-Interface spät gebundene COM-Objekte zurück, die in C\# mit dem Schlüsselwort \texttt{dynamic} angesprochen werden -- konzeptionell vergleichbar mit dem dynamischen \textit{Duck Typing} in Python, bei dem Methodenaufrufe wie \texttt{GetValue("Herstellernummer")} oder \texttt{GetSet("Lieferanten")} erst zur Laufzeit aufgelöst werden. Reichen die Standardmethoden nicht aus, ermöglicht das Handle \texttt{GetDatabase()} zudem direkte OQL-Abfragen (\textit{Object Query Language}) auf POET-Klassen wie \texttt{PtArtikelExtent} oder \texttt{PtEKInfoExtent}.
+Die Anbindung an das ERP-System \textit{FactWork} erfolgt über die lokal referenzierten Bibliotheken \texttt{Factwork\_VB.dll} (COM-Typbibliothek mit eingebetteten Interop-Typen) und \texttt{FwInterop.dll} (verwaltete Schnittstellenstrukturen). Den Einstiegspunkt bildet die COM-Klasse \texttt{Factwork\_VB\_DataExchange}, über die das Artikel-Interface \texttt{IFactwork\_VB\_Artikel} bezogen wird. Da FactWork intern auf der objektorientierten Datenbank \textit{POET} aufbaut, liefert das Artikel-Interface spät gebundene COM-Objekte zurück, die in C\# mit dem Schlüsselwort \texttt{dynamic} angesprochen werden. Reichen die Standardmethoden nicht aus, ermöglicht das Handle \texttt{GetDatabase()} zudem direkte OQL-Abfragen (\textit{Object Query Language}) auf POET-Klassen wie \texttt{PtArtikelExtent} oder \texttt{PtEKInfoExtent}.
 
 \subsubsection{Zweistufige Artikelauflösung, Caching und Bedarfsabruf (\texttt{FactworkArticleService})}
 Um die Anzahl langsamer COM- und Datenbankaufrufe bei Stücklisten mit wiederkehrenden Bauteilen drastisch zu reduzieren, kapselt \texttt{FactworkArticleService} die gesamte Kommunikation hinter einer klaren Fassade (\texttt{TryGetArticleValues(...)}) und implementiert einen \textbf{zweistufigen Zwischenspeicher} sowie bedarfsgesteuertes Nachladen (\textit{Lazy Loading}, vgl.\ Abbildung~\ref{fig:factwork_caching}):
@@ -389,12 +391,12 @@ Um die Anzahl langsamer COM- und Datenbankaufrufe bei Stücklisten mit wiederkeh
 \begin{figure}[H]
     \centering
     \begin{tikzpicture}[
-            node distance=0.6cm and 1.0cm,
-            box/.style={draw=black!65, rounded corners=3pt, minimum height=0.72cm, align=center, font=\footnotesize, fill=white},
-            cache/.style={box, fill=teal!8, draw=teal!55!black, minimum width=4.3cm},
-            combox/.style={box, fill=orange!8, draw=orange!60!black, minimum width=4.3cm},
-            dec/.style={diamond, aspect=2.5, draw=black!65, fill=yellow!10, align=center, font=\scriptsize, inner sep=1pt},
-            arr/.style={-{Stealth[length=2.2mm]}, thick}
+        node distance=0.6cm and 1.0cm,
+        box/.style={draw=black!65, rounded corners=3pt, minimum height=0.72cm, align=center, font=\footnotesize, fill=white},
+        cache/.style={box, fill=teal!8, draw=teal!55!black, minimum width=4.3cm},
+        combox/.style={box, fill=orange!8, draw=orange!60!black, minimum width=4.3cm},
+        dec/.style={diamond, aspect=2.5, draw=black!65, fill=yellow!10, align=center, font=\scriptsize, inner sep=1pt},
+        arr/.style={-{Stealth[length=2.2mm]}, thick}
         ]
         \node[box, fill=blue!7, draw=blue!55!black, minimum width=4.6cm] (in) {Eingang: \texttt{inputNumber}, Sprache, Menge, \texttt{paramSet}};
         \node[dec, below=0.55cm of in] (isid) {Ist Eingabe\\FW-Nummer?};
@@ -405,7 +407,7 @@ Um die Anzahl langsamer COM- und Datenbankaufrufe bei Stücklisten mit wiederkeh
         \node[cache, below=3.1cm of isid] (datacache) {\textbf{Cache 2:} \texttt{\_articleDataCache}\\Schlüssel: \texttt{\textquotedbl ArtikelID|Sprache\textquotedbl}};
         \node[combox, right=1.2cm of datacache] (comfetch) {\textbf{COM-Abruf (Lazy Loading):}\\Artikel, Lieferant, POET-Merkmale,\\Sprachen-Set, \texttt{PtEKInfo}-OQL};
 
-        \node[box, fill=green!8, draw=green!50!black, below=0.65cm of datacache, minimum width=4.6cm] (build) {\texttt{BuildResultsForAmount}\\Einzelpreise $\times$ Zeilenmenge \texttt{amount}};
+        \node[box, fill=green!8, draw=green!50!black, below=0.65cm of datacache, minimum width=4.6cm] (build) {\texttt{BuildResultsForAmount}\\Einzelpreise \(\times\) Zeilenmenge \texttt{amount}};
 
         \draw[arr] (in) -- (isid);
         \draw[arr] (isid) -| node[above left, font=\scriptsize] {Nein} (idcache);
@@ -435,10 +437,8 @@ Das Add-In registriert im Excel-Menüband den Reiter \textbf{\texttt{F.EE TB1-To
 
 \begin{figure}[H]
     \centering
-    \begin{mdframed}[style=exercise]
-        \textbf{Platzhalter für eigenen Screenshot:} Ansicht des geöffneten Excel-Menübands mit aktivem Reiter \texttt{F.EE TB1-Tool} und den drei Funktionsgruppen (\textit{Allgemein}, \textit{Allgemeine Funktionen}, \textit{Allgemein Info}), idealerweise mit aktiviertem \glqq Rückgängig machen\grqq{}-Button nach einem Makro-Lauf.
-    \end{mdframed}
-    \caption{Integration der Werkzeug-Schaltflächen im Excel-Menüband \texttt{F.EE TB1-Tool}.}\label{fig:ribbon_placeholder}
+    \includegraphics[width=\textwidth]{figures/excel/ribbon.png}
+    \caption{Integration der Werkzeug-Schaltflächen im Excel-Menüband \texttt{F.EE TB1-Tool}. Links (Benutzerdefinierte Symbole) befindet sich noch das alte VBA Add-In}\label{fig:ribbon_placeholder}
 \end{figure}
 
 \subsubsection{Generische Dialogsteuerung (\texttt{MacroViewModelBase<TTool, TOptions>})}
@@ -488,7 +488,7 @@ private void ExecuteMacro()
 Analog zur Komposition der Optionsmodelle wurden sechs wiederkehrende UI-Bereiche in \texttt{TB1Dialogs/Controls/} als eigenständige, per Zwei-Wege-\texttt{DependencyProperty} anbindbare \texttt{UserControls} umgesetzt:
 \begin{itemize}
     \item \textbf{\texttt{Header}:} Zeigt den Werkzeugtitel sowie ein interaktives Info-Symbol (\tikz[baseline=(char.base)]{\node[shape=circle,draw=blue!70!black,text=blue!70!black,inner sep=1pt,font=\scriptsize\sffamily\bfseries] (char) {i};}), das beim Anklicken ein erklärendes Info-Popup aus \texttt{Description} öffnet.
-    \item \textbf{\texttt{SourcePicker}:} Kombiniert eine Spaltenwahl (Schaltflächen $\blacktriangleleft$\,/\,$\blacktriangleright$ und Textfeld, begrenzt auf \texttt{A}--\texttt{XFD}) mit den beiden sich über \texttt{InverseBooleanConverter} gegenseitig ausschließenden Optionen \glqq Nur markierten Bereich bearbeiten\grqq{} und \glqq Nur markierte Zeilen bearbeiten\grqq{}.
+    \item \textbf{\texttt{SourcePicker}:} Kombiniert eine Spaltenwahl (Schaltflächen \(\blacktriangleleft\)\,/\,\(\blacktriangleright\) und Textfeld, begrenzt auf \texttt{A}--\texttt{XFD}) mit den beiden sich über \texttt{InverseBooleanConverter} gegenseitig ausschließenden Optionen \glqq Nur markierten Bereich bearbeiten\grqq{} und \glqq Nur markierte Zeilen bearbeiten\grqq{}.
     \item \textbf{\texttt{LetterColumnPicker}:} Kompaktes Eingabefeld mit Schrittschaltflächen sowie Dual-Modus (\texttt{IsColumn}): Im Spaltenmodus werden nur Buchstaben (\texttt{A}--\texttt{XFD}, automatisch großgeschrieben), im Zeilenmodus ausschließlich Ziffern (\num{1}--\num{1048576}) akzeptiert und Werte beim Umschalten automatisch normalisiert.
     \item \textbf{\texttt{HeaderPicker}:} Steuert \texttt{AddHeader} und \texttt{HeaderNewLine}; ein \texttt{PropertyChangedCallback} setzt \texttt{HeaderNewLine} automatisch zurück, sobald die Kopfzeilen-Option deaktiviert wird.
     \item \textbf{\texttt{DestinationPicker}:} Bietet die drei Zieloptionen \textit{Aktives Blatt}, \textit{Neues Blatt} und \textit{Neue Mappe} über einen \texttt{EnumBooleanConverter} an.
@@ -522,17 +522,17 @@ Tabelle~\ref{tab:tools_uebersicht} fasst alle neun auf Basis der neuen Infrastru
     \footnotesize
     \begin{tabularx}{\textwidth}{@{}llXl@{}}
         \toprule
-        \textbf{Werkzeugklasse}           & \textbf{Ribbon-Funktion}              & \textbf{Fachliche Hauptaufgabe}                                   & \textbf{I/O-Strategie}        \\
+        \textbf{Werkzeugklasse}           & \textbf{Ribbon-Funktion}                & \textbf{Fachliche Hauptaufgabe}                                     & \textbf{I/O-Strategie}        \\
         \midrule
-        \texttt{FactworkDataImportTool}   & FactWork Artikeldaten                 & Importiert bis zu 21 ERP-Stammdaten inkl. Sprache \& Menge        & Bulk \texttt{object[,]}       \\
-        \texttt{FactworkHyperlinkTool}    & FactWork Artikel-Links                & Erzeugt \texttt{factwork://}-Deep-Links auf Artikel               & Zellweise (COM)               \\
-        \texttt{SplitBmkStringTool}       & BMK/String aufteilen                  & Zerlegt BMK nach bis zu 5 Trennzeichen in Spalten                 & Bulk \texttt{object[,]}       \\
-        \texttt{SxWReferenceTool}         & SxW-Verweis                           & Mappenübergreifender Spalten-/Zeilenabgleich ($\mathcal{O}(N+M)$) & Bulk \texttt{object[,]}       \\
-        \texttt{RemoveDoubleRowsTool}     & Doppelte Zeilen löschen               & Entfernt Duplikate, zählt \& summiert optional Mengen             & Zellweise + Row-Delete        \\
-        \texttt{MarkDoubleRowsTool}       & Doppelte Zeilen markieren             & Gruppiert Duplikate räumlich \& färbt abwechselnd                 & Zellweise + Cut/Insert        \\
-        \texttt{RemoveEmptyRowsTool}      & Leere Zeilen löschen                  & Löscht komplett leere Zeilen von unten nach oben                  & Zeilenweise (\texttt{CountA}) \\
-        \texttt{RemoveHyperlinksTool}     & Hyperlinks entfernen                  & Entfernt Links \& Link-Optik bei Erhalt der Zellinhalte           & Bulk-Range                    \\
-        \texttt{CableGlandAssignmentTool} & Kabel $\leftrightarrow$ Verschraubung & Kopiert zentrale Zuordnungsliste aus Netzlaufwerk-Vorlage         & Blatt-Kopie                   \\
+        \texttt{FactworkDataImportTool}   & FactWork Artikeldaten                   & Importiert bis zu 21 ERP-Stammdaten inkl. Sprache \& Menge          & Bulk \texttt{object[,]}       \\
+        \texttt{FactworkHyperlinkTool}    & FactWork Artikel-Links                  & Erzeugt \texttt{factwork://}-Deep-Links auf Artikel                 & Zellweise (COM)               \\
+        \texttt{SplitBmkStringTool}       & BMK/String aufteilen                    & Zerlegt BMK nach bis zu 5 Trennzeichen in Spalten                   & Bulk \texttt{object[,]}       \\
+        \texttt{SxWReferenceTool}         & SxW-Verweis                             & Mappenübergreifender Spalten-/Zeilenabgleich (\(\mathcal{O}(N+M)\)) & Bulk \texttt{object[,]}       \\
+        \texttt{RemoveDoubleRowsTool}     & Doppelte Zeilen löschen                 & Entfernt Duplikate, zählt \& summiert optional Mengen               & Zellweise + Row-Delete        \\
+        \texttt{MarkDoubleRowsTool}       & Doppelte Zeilen markieren               & Gruppiert Duplikate räumlich \& färbt abwechselnd                   & Zellweise + Cut/Insert        \\
+        \texttt{RemoveEmptyRowsTool}      & Leere Zeilen löschen                    & Löscht komplett leere Zeilen von unten nach oben                    & Zeilenweise (\texttt{CountA}) \\
+        \texttt{RemoveHyperlinksTool}     & Hyperlinks entfernen                    & Entfernt Links \& Link-Optik bei Erhalt der Zellinhalte             & Bulk-Range                    \\
+        \texttt{CableGlandAssignmentTool} & Kabel \(\leftrightarrow\) Verschraubung & Kopiert zentrale Zuordnungsliste aus Netzlaufwerk-Vorlage           & Blatt-Kopie                   \\
         \bottomrule
     \end{tabularx}
 \end{table}
@@ -592,9 +592,9 @@ Der Kernalgorithmus \texttt{AnalyseSegments} berücksichtigt eine wichtige Feinh
 \begin{figure}[H]
     \centering
     \begin{tikzpicture}[
-            cell/.style={draw=black!65, minimum height=0.65cm, align=center, font=\ttfamily\footnotesize, fill=white},
-            hdr/.style={cell, fill=yellow!15, font=\sffamily\footnotesize\bfseries},
-            arr/.style={-{Stealth[length=2.2mm]}, thick, teal!60!black}
+        cell/.style={draw=black!65, minimum height=0.65cm, align=center, font=\ttfamily\footnotesize, fill=white},
+        hdr/.style={cell, fill=yellow!15, font=\sffamily\footnotesize\bfseries},
+        arr/.style={-{Stealth[length=2.2mm]}, thick, teal!60!black}
         ]
         % Ausgabespalten unten zuerst als Anker
         \node[hdr, minimum width=1.6cm] (h1) at (-3.2, 0) {\texttt{==}};
@@ -664,16 +664,16 @@ for (int i = 0; i < delims.Count; i++)
 
 % --- Tool 4 ---
 \subsubsection{SxW-Verweis (\texttt{SxWReferenceTool})}\label{subsubsec:tool_sxw}
-Das Werkzeug \textit{SxW-Verweis} (Senkrecht $\times$ Waagrecht-Verweis) verallgemeinert Excels integrierte Nachschlagefunktionen \texttt{SVERWEIS} und \texttt{WVERWEIS}. Klassische Excel-Formeln unterliegen in der Konstruktionspraxis mehreren Einschränkungen: Ein \texttt{SVERWEIS} setzt voraus, dass die gesuchte Schlüsselspalte links von der Wertspalte liegt, erfordert aktive Formelbezüge bei mappenübergreifenden Verweisen und unterstützt keine Mischung aus senkrechten Spalten und waagrechten Zeilen.
+Das Werkzeug \textit{SxW-Verweis} (Senkrecht \(\times\) Waagrecht-Verweis) verallgemeinert Excels integrierte Nachschlagefunktionen \texttt{SVERWEIS} und \texttt{WVERWEIS}. Klassische Excel-Formeln unterliegen in der Konstruktionspraxis mehreren Einschränkungen: Ein \texttt{SVERWEIS} setzt voraus, dass die gesuchte Schlüsselspalte links von der Wertspalte liegt, erfordert aktive Formelbezüge bei mappenübergreifenden Verweisen und unterstützt keine Mischung aus senkrechten Spalten und waagrechten Zeilen.
 
 \smallskip
-\texttt{SxWReferenceTool} löst diese Einschränkungen vollständig: Über die Präsentationsschicht (\texttt{SxWReference\-ViewModel}) wählt der Konstrukteur eine beliebige geöffnete Arbeitsmappe und eines ihrer Blätter als Quelltabelle aus und legt jeweils unabhängig für Quelle und Ziel fest, ob die Referenz- und Wertvektoren senkrecht (Spalte) oder waagrecht (Zeile) verlaufen. Damit sind alle vier Kombinationen (Spalte$\rightarrow$Spalte, Zeile$\rightarrow$Zeile, Spalte$\rightarrow$Zeile, Zeile$\rightarrow$Spalte) möglich. Im Unterschied zu den übrigen Tools arbeitet \texttt{SxWReferenceTool} stets auf dem aktuellen Zielblatt (\texttt{ExecutionDestination.CurrentSheet}, inklusive Undo-Snapshot), damit bestehende Querverweise erhalten bleiben.
+\texttt{SxWReferenceTool} löst diese Einschränkungen vollständig: Über die Präsentationsschicht (\texttt{SxWReference\-ViewModel}) wählt der Konstrukteur eine beliebige geöffnete Arbeitsmappe und eines ihrer Blätter als Quelltabelle aus und legt jeweils unabhängig für Quelle und Ziel fest, ob die Referenz- und Wertvektoren senkrecht (Spalte) oder waagrecht (Zeile) verlaufen. Damit sind alle vier Kombinationen (Spalte\(\rightarrow\)Spalte, Zeile\(\rightarrow\)Zeile, Spalte\(\rightarrow\)Zeile, Zeile\(\rightarrow\)Spalte) möglich. Im Unterschied zu den übrigen Tools arbeitet \texttt{SxWReferenceTool} stets auf dem aktuellen Zielblatt (\texttt{ExecutionDestination.CurrentSheet}, inklusive Undo-Snapshot), damit bestehende Querverweise erhalten bleiben.
 
 \smallskip
-Algorithmisch arbeitet das Werkzeug in $\mathcal{O}(N + M)$-Zeit (vgl.\ Abbildung~\ref{fig:sxw_tikz}):
+Algorithmisch arbeitet das Werkzeug in \(\mathcal{O}(N + M)\)-Zeit (vgl.\ Abbildung~\ref{fig:sxw_tikz}):
 \begin{enumerate}
     \item Es liest den Referenz- und den Wertvektor der Quelltabelle im Bulk ein (\texttt{ReadVector}) und baut daraus im Arbeitsspeicher ein case-insensitives Hash-Wörterbuch (\texttt{Dictionary<string, object>}) auf (bei doppelten Schlüsseln gilt das erste Vorkommen).
-    \item Anschließend liest es den Referenzvektor der Zieltabelle im Bulk ein, schlägt jeden Schlüssel in konstanter Zeit ($\mathcal{O}(1)$) im Dictionary nach und schreibt das gesamte Ergebnis-Array in einem einzigen COM-Transfer (\texttt{WriteVector}) in die Zielkoordinaten.
+    \item Anschließend liest es den Referenzvektor der Zieltabelle im Bulk ein, schlägt jeden Schlüssel in konstanter Zeit (\(\mathcal{O}(1)\)) im Dictionary nach und schreibt das gesamte Ergebnis-Array in einem einzigen COM-Transfer (\texttt{WriteVector}) in die Zielkoordinaten.
     \item Optional überträgt \texttt{CopyVectorFormatting} abschließend die Zellformatierung des Quellvektors via \texttt{PasteSpecial(xlPasteFormats)} und leert danach die Zwischenablage (\texttt{CutCopyMode = 0}).
 \end{enumerate}
 
@@ -681,20 +681,20 @@ Algorithmisch arbeitet das Werkzeug in $\mathcal{O}(N + M)$-Zeit (vgl.\ Abbildun
     \centering
     \resizebox{\textwidth}{!}{%
         \begin{tikzpicture}[
-                node distance=0.55cm and 1.8cm,
-                box/.style={draw=black!65, rounded corners=3pt, minimum height=0.9cm, align=center, font=\footnotesize, fill=white, inner sep=6pt},
-                arr/.style={-{Stealth[length=2.2mm]}, thick}
+            node distance=0.55cm and 1.8cm,
+            box/.style={draw=black!65, rounded corners=3pt, minimum height=0.9cm, align=center, font=\footnotesize, fill=white, inner sep=6pt},
+            arr/.style={-{Stealth[length=2.2mm]}, thick}
             ]
             \node[box, fill=orange!8, draw=orange!60!black, minimum width=3.8cm] (src) {\textbf{Quelltabelle (bel.\ Mappe/Blatt)}\\Spalte \textit{oder} Zeile\\(Referenz + Wert)};
-            \node[box, fill=teal!8, draw=teal!55!black, minimum width=3.8cm, right=1.85cm of src] (dict) {\textbf{RAM Hash-Dictionary}\\Schlüssel $\rightarrow$ Wert\\Aufbau in $\mathcal{O}(N)$};
-            \node[box, fill=blue!7, draw=blue!55!black, minimum width=3.8cm, right=1.85cm of dict] (tgt) {\textbf{Zieltabelle (Aktives Blatt)}\\Spalte \textit{oder} Zeile\\Abgleich in $\mathcal{O}(M)$};
+            \node[box, fill=teal!8, draw=teal!55!black, minimum width=3.8cm, right=1.85cm of src] (dict) {\textbf{RAM Hash-Dictionary}\\Schlüssel \(\rightarrow\) Wert\\Aufbau in \(\mathcal{O}(N)\)};
+            \node[box, fill=blue!7, draw=blue!55!black, minimum width=3.8cm, right=1.85cm of dict] (tgt) {\textbf{Zieltabelle (Aktives Blatt)}\\Spalte \textit{oder} Zeile\\Abgleich in \(\mathcal{O}(M)\)};
 
-            \draw[arr] (src) -- node[above, font=\scriptsize] {2\,$\times$\,Bulk-Read} (dict);
-            \draw[arr] (dict) -- node[above, font=\scriptsize] {1\,$\times$\,Bulk-Write} (tgt);
+            \draw[arr] (src) -- node[above, font=\scriptsize] {2\,\(\times\)\,Bulk-Read} (dict);
+            \draw[arr] (dict) -- node[above, font=\scriptsize] {1\,\(\times\)\,Bulk-Write} (tgt);
             \draw[arr, dashed] (src.south) -- ++(0,-0.55cm) -| (tgt.south) node[pos=0.25, below, font=\scriptsize] {Optional: \texttt{PasteSpecial(xlPasteFormats)}};
         \end{tikzpicture}%
     }
-    \caption{Ablauf des \texttt{SxWReferenceTool}: Richtungsunabhängiger Abgleich in $\mathcal{O}(N+M)$ mit minimalen COM-Transfers.}\label{fig:sxw_tikz}
+    \caption{Ablauf des \texttt{SxWReferenceTool}: Richtungsunabhängiger Abgleich in \(\mathcal{O}(N+M)\) mit minimalen COM-Transfers.}\label{fig:sxw_tikz}
 \end{figure}
 
 \begin{figure}[H]
@@ -717,7 +717,7 @@ Während eines Top-Down-Durchlaufs verwaltet das Werkzeug ein Wörterbuch (\text
 Im Unterschied zur destruktiven Verdichtung dient dieses Werkzeug der visuellen Qualitätsprüfung -- etwa zum Aufspüren doppelt vergebener Betriebsmittelkennzeichnungen oder Klemmennummern, ohne Datenzeilen zu entfernen.
 
 \smallskip
-Das Werkzeug durchläuft die Referenzspalte von oben nach unten (optional ab Zeile~2 bei aktivierter Überschriftsoption). Für jeden Schlüssel durchsucht eine innere Schleife alle nachfolgenden Zeilen bis \texttt{endRow} (case-insensitiv). Wird ein Duplikat gefunden, das nicht ohnehin direkt unter dem aktuellen Block steht, verschiebt \texttt{MoveRow} die gesamte gefundene Zeile via \texttt{Cut()} und \texttt{Insert(xlShiftDown)} unmittelbar hinter die bisherige Gruppe. Umfasst eine Gruppe mehr als eine Zeile (\texttt{groupCount > 1}), wird der gesamte zusammengehörende Zellblock in der Schlüsselspalte abwechselnd mit Rot (\texttt{RGB(255,0,0)}) und Grün (\texttt{RGB(0,255,0)}) hinterlegt, sodass unmittelbar aufeinanderfolgende Duplikatgruppen optisch klar voneinander getrennt bleiben. Aufgrund der zellweisen Suche und physischen Zeilenverschiebung besitzt dieses Werkzeug eine quadratische Laufzeitkomplexität ($\mathcal{O}(n^2)$), was für typische Konstruktionslisten im dreistelligen Zeilenbereich praxistauglich ist, bei sehr großen Tabellen aber im Ausblick Optimierungspotenzial bietet.
+Das Werkzeug durchläuft die Referenzspalte von oben nach unten (optional ab Zeile~2 bei aktivierter Überschriftsoption). Für jeden Schlüssel durchsucht eine innere Schleife alle nachfolgenden Zeilen bis \texttt{endRow} (case-insensitiv). Wird ein Duplikat gefunden, das nicht ohnehin direkt unter dem aktuellen Block steht, verschiebt \texttt{MoveRow} die gesamte gefundene Zeile via \texttt{Cut()} und \texttt{Insert(xlShiftDown)} unmittelbar hinter die bisherige Gruppe. Umfasst eine Gruppe mehr als eine Zeile (\texttt{groupCount > 1}), wird der gesamte zusammengehörende Zellblock in der Schlüsselspalte abwechselnd mit Rot (\texttt{RGB(255,0,0)}) und Grün (\texttt{RGB(0,255,0)}) hinterlegt, sodass unmittelbar aufeinanderfolgende Duplikatgruppen optisch klar voneinander getrennt bleiben. Aufgrund der zellweisen Suche und physischen Zeilenverschiebung besitzt dieses Werkzeug eine quadratische Laufzeitkomplexität (\(\mathcal{O}(n^2)\)), was für typische Konstruktionslisten im dreistelligen Zeilenbereich praxistauglich ist, bei sehr großen Tabellen aber im Ausblick Optimierungspotenzial bietet.
 
 \begin{figure}[H]
     \centering
@@ -742,7 +742,7 @@ Sollen Stücklisten mit zuvor erzeugten FactWork-Links extern an Kunden oder Lie
 Nach Ermittlung der Bereichsgrenzen fasst das Werkzeug die gesamte Zielspalte zwischen \texttt{StartRow} und \texttt{EndRow} in einem einzigen \texttt{Range}-Objekt zusammen und ruft im Bulk \texttt{fullColumnRange.ClearHyperlinks()} auf. Da Excel beim reinen Entfernen der Link-Funktionalität häufig die blaue Schriftfarbe und Unterstreichung beibehält, setzt das Werkzeug im selben Bereich explizit \texttt{Font.Underline = xlUnderlineStyleNone} sowie \texttt{Font.ColorIndex = xlColorIndexAutomatic} auf die Standardformatierung zurück.
 
 % --- Tool 9 ---
-\subsubsection{Zuordnung Kabel \texorpdfstring{$\leftrightarrow$}{<->} Verschraubung (\texttt{CableGlandAssignmentTool})}\label{subsubsec:tool_cable_gland}
+\subsubsection{Zuordnung Kabel \texorpdfstring{\(\leftrightarrow\)}{<->} Verschraubung (\texttt{CableGlandAssignmentTool})}\label{subsubsec:tool_cable_gland}
 Dieses Werkzeug stellt Konstrukteuren per Knopfdruck die im Unternehmen standardisierte Nachschlage- und Auslegungstabelle zur Auswahl passender Kabelverschraubungen für gängige Kabeldurchmesser und -typen direkt in der aktuellen Arbeitsmappe bereit.
 
 \smallskip
