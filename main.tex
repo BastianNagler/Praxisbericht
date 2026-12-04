@@ -1,7 +1,6 @@
 \documentclass[10pt]{article}
 \usepackage{preamble}
 \usepackage{eurosym}
-\usepackage[T1]{fontenc}
 \usepackage[htt]{hyphenat}
 
 \date{\today}
@@ -28,7 +27,7 @@
 
 
 \pagestyle{fancy}
-\pagenumbering{arabic}
+\pagenumbering{Roman}
 \lhead{\MyTitle}
 \rhead{\includegraphics[width=0.1\textwidth]{./figures/FEE-Gruppe_Logo.png}}
 \cfoot{\vspace{-20pt}\thepage}
@@ -38,9 +37,12 @@
 
 \tableofcontents
 
+\pagenumbering{arabic}
+\include{sections/einleitung}
 \include{sections/gleichrichter}
 \include{sections/wiringbot}
 \include{sections/excel_addin}
+\include{sections/fazit}
 
 
 

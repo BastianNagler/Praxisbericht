@@ -3,7 +3,7 @@
 \usepackage[utf8]{inputenc}
 \usepackage[ngerman]{babel}
 \usepackage[T1]{fontenc}
-\setlength{\parindent}{0em} 	                % Absatzeinrücken verhindern
+\usepackage[skip=0.45\baselineskip, indent=0pt]{parskip}
 \usepackage{amsmath}
 \usepackage{amsfonts}
 \usepackage{amssymb}
@@ -23,9 +23,7 @@
 \usepackage{enumerate}
 \usepackage[version=4]{mhchem}
 \usepackage{multicol}
-\usepackage{mathtools}
-\usepackage{graphicx}
-\graphicspath{{./Figures}}
+\graphicspath{{./figures/}}
 \usepackage{float}
 \usepackage{xcolor, soul}
 \definecolor{purple}{RGB}{200,0,255}
@@ -39,11 +37,8 @@
 \usetikzlibrary{positioning, fit, backgrounds}
 \usepackage{tikz-3dplot}
 \usepackage[europeanresistors,americaninductors]{circuitikz}
-\usepackage{circuitikz}
 \usepackage{pdfpages}
-\usepackage{multicol}
 \usepackage{mathrsfs}
-\usepackage{trfsigns}
 \usepackage{authoraftertitle}
 \usepackage[hidelinks]{hyperref}
 \usepackage{makecell}
@@ -75,7 +70,7 @@
 }
 
 \setlength{\arraycolsep}{1.0pt}
-\def\arraystretch{2}
+\renewcommand{\arraystretch}{1.25}
 
 \definecolor{vsBlue}{RGB}{0, 0, 255}          % Schlüsselwörter (public, interface, string, in)
 \definecolor{vsTeal}{RGB}{43, 145, 175}       % Typen / Klassen / Interfaces (IMacro, MacroResult)
@@ -99,11 +94,12 @@
 \lstdefinestyle{VS2017-CSharp}{
 language={[Sharp]C},
 backgroundcolor=\color{clr-background},
-basicstyle=\ttfamily\color{clr-text},
+basicstyle=\footnotesize\ttfamily\color{clr-text},
 stringstyle=\color{clr-string},
 identifierstyle=\color{clr-variable},
 commentstyle=\color{clr-comment},
-rulecolor=\color{vsFrame},
+columns=fullflexible,
+keepspaces=true,
 moredelim=[l][\color{clr-preprocessor}]{\#},
 % Standard-Keywords in VS-Blau
 keywordstyle=\color{clr-keyword},
@@ -117,9 +113,9 @@ showstringspaces=false,
 tabsize=2,
 emph={IMacro, MacroResult, MacroExecutionContext, FactworkArticleService, MacroPipeline},
 emphstyle=\color{vsTeal},
-literate={ä}{{\``a}}1 {ö}{{\''o}}1 {ü}{{\``u}}1 {Ä}{{\''A}}1 {Ö}{{\``O}}1 {Ü}{{\''U}}1 {ß}{{\ss}}1,
+literate={ä}{{\"a}}1 {ö}{{\"o}}1 {ü}{{\"u}}1 {Ä}{{\"A}}1 {Ö}{{\"O}}1 {Ü}{{\"U}}1 {ß}{{\ss}}1,
 frame=single,
-rulecolor=\color{clr-preprocessor},
+rulecolor=\color{vsFrame},
 framesep=5pt,
 xleftmargin=5pt,
 xrightmargin=5pt

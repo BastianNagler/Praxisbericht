@@ -1,4 +1,4 @@
-\section{Aufbau eines Testschranks für einen automatisierten Verdrahtungsroboter}
+\section{Aufbau eines Testschranks für einen automatisierten Verdrahtungsroboter}\label{sec:wiringbot}
 
 \subsection{Aufgabenstellung und Zielsetzung}
 Im Rahmen einer internen Bachelorarbeit wurde ein Testschrank für einen Verdrahtungsroboter (\textit{WAGO Wiring Bot}) aufgebaut. Der Schrank dient dazu, die Einsatzmöglichkeiten des Systems bei der automatisierten Schaltschrankverdrahtung zu testen und Daten für eine Wirtschaftlichkeitsanalyse zu liefern.
@@ -21,7 +21,16 @@ Der Schaltplan wurde nach \textbf{DIN EN IEC 81346-2} strukturiert und die Betri
     \item \textbf{Potentialtrennung:} Die Klemmenleisten und Betriebsmittel für \SI{400}{\volt}~AC und \SI{24}{\volt}~DC wurden strikt separiert platziert. Das verhindert Fehler beim Anschluss und erleichtert die manuelle Fehlersuche im Testbetrieb.
 \end{itemize}
 
-Nach Abschluss der 3D-Konstruktion und Prüfung der Kollisionsfreiheit wurden die Fertigungsdaten über die internen Schnittstellen direkt an den Schaltschrankbau übergeben.
+Nach Abschluss der 3D-Konstruktion und Prüfung der Kollisionsfreiheit wurden die Fertigungsdaten über die internen Schnittstellen direkt an den Schaltschrankbau übergeben (vgl.\ Abbildung~\ref{fig:wiringbot_3d}).
+
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.85\textwidth]{figures/wiringbot_3d.png}
+    \begin{mdframed}[style=exercise]
+        \textbf{Platzhalter für eigenes Bild:} 3D-Ansicht der Montageplatte aus \textit{EPLAN Pro Panel} (oder Foto des aufgebauten Testschranks) mit sichtbarer räumlicher Trennung von Leistungsteil (\SI{400}{\volt}~AC / Frequenzumrichter) und Steuer- bzw.\ Signalbereich (\SI{24}{\volt}~DC) sowie roboteroptimierter Komponentenplatzierung.
+    \end{mdframed}
+    \caption{3D-Aufbau der Montageplatte des Testschranks für den \textit{WAGO Wiring Bot} in \textit{EPLAN Pro Panel}.}\label{fig:wiringbot_3d}
+\end{figure}
 
 \subsection{Angewandte Normen und Richtlinien}
 Bei der schaltungstechnischen und mechanischen Auslegung des Testschranks wurden folgende Normen berücksichtigt:
